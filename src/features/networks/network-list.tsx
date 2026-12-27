@@ -6,7 +6,7 @@ import { NetworkImports } from '@/features/networks/network-imports';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-
+import { VersionAssignments } from '@/features/networks/version-assignments';
 import { Button } from '@/components/ui/button';
 import { VersionCatalog } from '@/features/networks/version-catalog';
 import { VersionReconciliations } from '@/features/networks/version-reconciliations';
@@ -35,10 +35,10 @@ function VersionCard({
   version: NetworkVersion;
   networkId: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [panel, setPanel] = useState<
+  'catalog' | 'reconciliation' | 'assignments' | null
+>(null);
 
-const [reconciliationExpanded, setReconciliationExpanded] =
-  useState(false);
   const stats = [
     { label: 'Lignes', value: version.route_count },
     { label: 'Courses', value: version.trip_count },
@@ -46,6 +46,7 @@ const [reconciliationExpanded, setReconciliationExpanded] =
     { label: 'Horaires', value: version.stop_time_count },
     { label: 'Tracés', value: version.shape_count },
   ];
+
 
   return (
     <Card>
@@ -70,13 +71,12 @@ const [reconciliationExpanded, setReconciliationExpanded] =
   <Button
     type="button"
     variant="outline"
-    onClick={() => {
-      setExpanded(!expanded);
-      setReconciliationExpanded(false);
-    }}
-    aria-expanded={expanded}
+    aria-expanded={panel === 'catalog'}
+    onClick={() =>
+      setPanel(panel === 'catalog' ? null : 'catalog')
+    }
   >
-    {expanded
+    {panel === 'catalog'
       ? 'Masquer le catalogue'
       : 'Consulter les lignes'}
   </Button>
@@ -84,24 +84,41 @@ const [reconciliationExpanded, setReconciliationExpanded] =
   <Button
     type="button"
     variant="outline"
-    aria-expanded={reconciliationExpanded}
-    onClick={() => {
-      setReconciliationExpanded(
-        !reconciliationExpanded,
-      );
-
-      setExpanded(false);
-    }}
+    aria-expanded={panel === 'reconciliation'}
+    onClick={() =>
+      setPanel(
+        panel === 'reconciliation'
+          ? null
+          : 'reconciliation',
+      )
+    }
   >
-    {reconciliationExpanded
+    {panel === 'reconciliation'
       ? 'Masquer les rapports'
       : version.active
         ? 'Historique des réconciliations'
         : 'Réconcilier les corrections'}
   </Button>
+
+  <Button
+    type="button"
+    variant="outline"
+    aria-expanded={panel === 'assignments'}
+    onClick={() =>
+      setPanel(
+        panel === 'assignments'
+          ? null
+          : 'assignments',
+      )
+    }
+  >
+    {panel === 'assignments'
+      ? 'Masquer les affectations'
+      : 'Affectations'}
+  </Button>
 </div>
 
-{expanded && (
+{panel === 'catalog' && (
   <div className="px-4 sm:px-6">
     <VersionCatalog
       networkId={networkId}
@@ -110,13 +127,22 @@ const [reconciliationExpanded, setReconciliationExpanded] =
   </div>
 )}
 
-{reconciliationExpanded && (
+{panel === 'reconciliation' && (
   <div className="px-4 sm:px-6">
     <VersionReconciliations
       key={`${networkId}:${version.id}`}
       networkId={networkId}
       versionId={version.id}
       active={version.active}
+    />
+  </div>
+)}
+
+{panel === 'assignments' && (
+  <div className="px-4 sm:px-6">
+    <VersionAssignments
+      networkId={networkId}
+      versionId={version.id}
     />
   </div>
 )}

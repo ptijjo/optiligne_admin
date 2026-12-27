@@ -36,7 +36,7 @@ function validRevocation(value: {
 export const assignmentLifecycleSchema = z
   .object(lifecycleFields)
   .refine(validRevocation, {
-    message: 'État de révocation incohérent.',
+    message: '├ëtat de r├®vocation incoh├®rent.',
   });
 
 export const assignmentSchema = z
@@ -51,11 +51,26 @@ export const assignmentSchema = z
     routePresent: z.boolean(),
   })
   .refine(validRevocation, {
-    message: 'État de révocation incohérent.',
+    message: '├ëtat de r├®vocation incoh├®rent.',
   });
 
+export const assignmentListItemSchema = assignmentSchema.and(
+  z.object({
+    routeShortName: z.string(),
+    routeLongName: z.string(),
+    operatorCode: z.string(),
+    operatorName: z.string(),
+    depotCode: z.string(),
+    depotName: z.string(),
+  }),
+);
+
+export type AssignmentListItem = z.infer<
+  typeof assignmentListItemSchema
+>;
+
 export const assignmentPageSchema = z.object({
-  items: z.array(assignmentSchema),
+  items: z.array(assignmentListItemSchema),
   offset: offsetSchema,
   hasMore: z.boolean(),
 });

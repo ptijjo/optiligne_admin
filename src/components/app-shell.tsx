@@ -39,6 +39,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             Admin
           </span>
         </Link>
+        <nav
+  aria-label="Navigation principale"
+  className="flex items-center gap-3 text-sm"
+>
+  <Link
+    href="/"
+    className="text-muted-foreground hover:text-foreground"
+  >
+    Lignes
+  </Link>
+
+  <Link
+    href="/networks"
+    className="text-muted-foreground hover:text-foreground"
+  >
+    Réseaux
+  </Link>
+</nav>
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <span className="hidden max-w-56 truncate text-xs text-muted-foreground sm:inline">
             {user.email}

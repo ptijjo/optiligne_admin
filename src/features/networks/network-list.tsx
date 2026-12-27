@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import { Button } from '@/components/ui/button';
 import { VersionCatalog } from '@/features/networks/version-catalog';
+import { VersionReconciliations } from '@/features/networks/version-reconciliations';
 
 import {
   Card,
@@ -35,6 +36,9 @@ function VersionCard({
   networkId: string;
 }) {
   const [expanded, setExpanded] = useState(false);
+
+const [reconciliationExpanded, setReconciliationExpanded] =
+  useState(false);
   const stats = [
     { label: 'Lignes', value: version.route_count },
     { label: 'Courses', value: version.trip_count },
@@ -62,22 +66,60 @@ function VersionCard({
         </p>
       </CardHeader>
 
-      <Button
-  variant="outline"
-  onClick={() => setExpanded(!expanded)}
-  aria-expanded={expanded}
->
-  {expanded
-    ? 'Masquer le catalogue'
-    : 'Consulter les lignes'}
-</Button>
+      <div className="flex flex-wrap gap-2 px-4 sm:px-6">
+  <Button
+    type="button"
+    variant="outline"
+    onClick={() => {
+      setExpanded(!expanded);
+      setReconciliationExpanded(false);
+    }}
+    aria-expanded={expanded}
+  >
+    {expanded
+      ? 'Masquer le catalogue'
+      : 'Consulter les lignes'}
+  </Button>
+
+  <Button
+    type="button"
+    variant="outline"
+    aria-expanded={reconciliationExpanded}
+    onClick={() => {
+      setReconciliationExpanded(
+        !reconciliationExpanded,
+      );
+
+      setExpanded(false);
+    }}
+  >
+    {reconciliationExpanded
+      ? 'Masquer les rapports'
+      : version.active
+        ? 'Historique des réconciliations'
+        : 'Réconcilier les corrections'}
+  </Button>
+</div>
 
 {expanded && (
-  <VersionCatalog
-    networkId={networkId}
-    versionId={version.id}
-  />
-      )}
+  <div className="px-4 sm:px-6">
+    <VersionCatalog
+      networkId={networkId}
+      versionId={version.id}
+    />
+  </div>
+)}
+
+{reconciliationExpanded && (
+  <div className="px-4 sm:px-6">
+    <VersionReconciliations
+      key={`${networkId}:${version.id}`}
+      networkId={networkId}
+      versionId={version.id}
+      active={version.active}
+    />
+  </div>
+)}
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {stats.map((stat) => (

@@ -58,10 +58,19 @@ export async function send<T>(
 ): Promise<T> {
   const apiUrl = resolveApiBaseUrl();
   const url = `${apiUrl}${withQuery(path, options.query)}`;
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
+  const formData =
+  typeof FormData !== 'undefined' &&
+  options.body instanceof FormData
+    ? options.body
+    : undefined;
+
+const headers: Record<string, string> = {
+  Accept: 'application/json',
+};
+
+if (!formData) {
+  headers['Content-Type'] = 'application/json';
+}
   const token = getAccessToken();
   if (token && !options.skipAuth) {
     headers.Authorization = `Bearer ${token}`;
@@ -83,7 +92,11 @@ export async function send<T>(
     res = await fetch(url, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+  formData ??
+  (options.body !== undefined
+    ? JSON.stringify(options.body)
+    : undefined),
       signal: controller.signal,
     });
   } catch {

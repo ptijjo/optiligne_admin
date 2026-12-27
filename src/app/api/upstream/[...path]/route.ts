@@ -26,12 +26,22 @@ async function proxy(request: NextRequest, path: string[]) {
     headers.set('Content-Type', contentType);
   }
 
-  const init: RequestInit = {
+  const init: RequestInit & { duplex?: 'half' } = {
     method: request.method,
     headers,
   };
+
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    init.body = await request.arrayBuffer();
+    const isMultipart = contentType
+      ?.toLowerCase()
+      .startsWith('multipart/form-data');
+
+    if (isMultipart && request.body) {
+      init.body = request.body;
+      init.duplex = 'half';
+    } else {
+      init.body = await request.arrayBuffer();
+    }
   }
 
   const res = await fetch(upstreamUrl(request, path), init);

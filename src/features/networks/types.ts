@@ -36,3 +36,41 @@ export const networkVersionsSchema = z.array(networkVersionSchema);
 export type Network = z.infer<typeof networkSchema>;
 
 export type NetworkVersion = z.infer<typeof networkVersionSchema>;
+
+export const importJobStatusSchema = z.enum([
+  'pending',
+  'running',
+  'succeeded',
+  'failed',
+]);
+
+export const importJobSchema = z.object({
+  id: z.string(),
+  network_id: z.string(),
+  requested_by: z.string(),
+
+  archive_name: z.string(),
+  archive_bytes: countSchema,
+
+  status: importJobStatusSchema,
+
+  version_id: z.string().nullable(),
+  created_new: z.boolean().nullable(),
+  error_code: z.string(),
+
+  attempts: countSchema,
+
+  created_at: z.iso.datetime({ offset: true }),
+  started_at: z.iso.datetime({ offset: true }).nullable(),
+  finished_at: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export const importJobsSchema = z.array(importJobSchema);
+
+export type ImportJobStatus = z.infer<
+  typeof importJobStatusSchema
+>;
+
+export type ImportJob = z.infer<
+  typeof importJobSchema
+>;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AssignmentCreate } from '@/features/networks/assignment-create';
 import { useQuery } from '@tanstack/react-query';
 import { Bus, Building2, MapPin, RefreshCw } from 'lucide-react';
 
@@ -18,6 +19,7 @@ import {
 type Props = {
   networkId: string;
   versionId: string;
+  active: boolean;
 };
 
 function AssignmentCard({
@@ -116,8 +118,11 @@ function AssignmentCard({
 function AssignmentList({
   networkId,
   versionId,
+  active,
 }: Props) {
   const [offset, setOffset] = useState(0);
+  const [showCreate, setShowCreate] = useState(false);
+  const [created, setCreated] = useState(false);
 
   const assignments = useQuery({
     queryKey: [
@@ -143,17 +148,52 @@ function AssignmentList({
           </h3>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={assignments.isFetching}
-          onClick={() => void assignments.refetch()}
-        >
-          <RefreshCw className="mr-2 size-4" />
-          Actualiser
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {!active && !showCreate && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setCreated(false);
+                setShowCreate(true);
+              }}
+            >
+              Nouvelle affectation
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={assignments.isFetching}
+            onClick={() => void assignments.refetch()}
+          >
+            <RefreshCw className="mr-2 size-4" />
+            Actualiser
+          </Button>
+        </div>
       </div>
+
+      {created && (
+        <p role="status" className="text-sm text-primary">
+          Affectation créée avec succès.
+        </p>
+      )}
+
+      {!active && showCreate && (
+        <AssignmentCreate
+          networkId={networkId}
+          versionId={versionId}
+          active={active}
+          onCancel={() => setShowCreate(false)}
+          onCreated={() => {
+            setShowCreate(false);
+            setCreated(true);
+            setOffset(0);
+          }}
+        />
+      )}
 
       {assignments.isPending && (
         <div className="space-y-3">

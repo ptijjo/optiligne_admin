@@ -143,6 +143,7 @@ function VersionCard({
     <VersionAssignments
       networkId={networkId}
       versionId={version.id}
+      active={version.active}
     />
   </div>
 )}

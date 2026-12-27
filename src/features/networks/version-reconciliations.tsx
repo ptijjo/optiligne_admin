@@ -9,7 +9,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-
+import {
+    ReconciliationApplication,
+  } from '@/features/networks/reconciliation-application';
 import {
   CheckCircle2,
   GitCompare,
@@ -162,7 +164,12 @@ function ReportCard({
     runId={report.id}
     active={active}
   />
-)}
+          )}
+
+          <ReconciliationApplication
+  report={report}
+  active={active}
+/>
     </article>
   );
 }

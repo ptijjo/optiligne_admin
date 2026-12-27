@@ -213,3 +213,36 @@ export type ReconciliationDecisionRequest = {
       recordedDecisionSchema,
     );
   }
+
+  export type ExpectedReconciliationDecision = {
+    itemId: string;
+    revision: number;
+  };
+
+  const reconciliationApplicationSchema = z.object({
+    runId: z.string(),
+    networkId: z.string(),
+    requestedBy: z.string(),
+    appliedAt: z.string(),
+  });
+
+  export function applyReconciliationRun(
+    networkId: string,
+    runId: string,
+    expectedDecisions: ExpectedReconciliationDecision[],
+  ) {
+    const path =
+      `/admin/networks/${encodeURIComponent(networkId)}` +
+      `/reconciliations/${encodeURIComponent(runId)}/apply`;
+
+    return api.post(
+      path,
+      {
+        expectedDecisions,
+      },
+      reconciliationApplicationSchema,
+      {
+        timeoutMs: 120_000,
+      },
+    );
+  }

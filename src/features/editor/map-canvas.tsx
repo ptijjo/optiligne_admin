@@ -45,6 +45,8 @@ type Props = {
   pickStopsMode: boolean;
   selectedStopIds: string[];
   pinnedVertexIndices: number[];
+  stopDragEnabled?: boolean;
+  lockedStopIds?: string[];
   onStopMove: (stopId: string, lat: number, lng: number) => void;
   onStopPick: (stopId: string) => void;
   onWaypointAdd: (lat: number, lng: number) => void;
@@ -218,6 +220,8 @@ export function MapCanvas({
   pickStopsMode,
   selectedStopIds,
   pinnedVertexIndices,
+  stopDragEnabled = true,
+lockedStopIds = [],
   onStopMove,
   onStopPick,
   onWaypointAdd,
@@ -283,7 +287,11 @@ export function MapCanvas({
           <Marker
             key={`${stop.stopId}:${stop.sequence}`}
             position={[stop.lat, stop.lng]}
-            draggable={!mapBusy}
+            draggable={
+              !mapBusy &&
+              stopDragEnabled &&
+              !lockedStopIds.includes(stop.stopId)
+            }
             icon={selected ? stopSelectedIcon : stopIcon}
             eventHandlers={{
               click: () => {

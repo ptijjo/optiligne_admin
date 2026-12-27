@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Route } from 'lucide-react';
 import { z } from 'zod';
-
+import Link from 'next/link';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -223,9 +223,17 @@ export function VersionCatalog({
           )}
 
           {selectedRoute && trips.data?.items.map((trip) => (
-            <div
+            <Link
               key={trip.trip_id}
-              className="space-y-1 rounded-lg bg-muted/50 p-3"
+              href={
+                `/networks/${encodeURIComponent(networkId)}` +
+                `/versions/${encodeURIComponent(versionId)}/circuit?` +
+                new URLSearchParams({
+                  route_id: selectedRoute,
+                  trip_id: trip.trip_id,
+                }).toString()
+              }
+              className="block space-y-1 rounded-lg border p-3 hover:border-primary"
             >
               <p className="text-sm font-medium">
                 {trip.headsign || trip.trip_id}
@@ -240,7 +248,7 @@ export function VersionCatalog({
                   Identifiant de tracé manquant
                 </p>
               )}
-            </div>
+            </Link>
           ))}
 
           {selectedRoute &&

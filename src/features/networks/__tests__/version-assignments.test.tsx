@@ -5,6 +5,8 @@ import type { PropsWithChildren } from 'react';
 
 import {
   listAssignments,
+  revokeAssignment,
+  restoreAssignment,
   assignmentListItemSchema,
   type AssignmentListItem,
 } from '../assignment-api';
@@ -18,6 +20,8 @@ vi.mock('../assignment-api', async (importOriginal) => {
   return {
     ...original,
     listAssignments: vi.fn(),
+    revokeAssignment: vi.fn(),
+    restoreAssignment: vi.fn(),
   };
 });
 
@@ -42,7 +46,7 @@ const assignment: AssignmentListItem = {
   routePresent: true,
 };
 
-function renderAssignments() {
+function renderAssignments(active = false) {
   const client = new QueryClient({
     defaultOptions: {
       queries: {
@@ -60,7 +64,7 @@ function renderAssignments() {
   }
 
   return render(
-    <VersionAssignments active={false}
+    <VersionAssignments active={active}
       networkId="network-rge"
       versionId="version-1"
     />,
@@ -158,6 +162,223 @@ describe('VersionAssignments', () => {
     expect(
       screen.getByText('Transavold'),
     ).toBeInTheDocument();
+  });
+
+  it('révoque puis actualise la carte', async () => {
+    const revoked = {
+      ...assignment,
+      revision: 2,
+      revokedAt: '2026-12-27T20:00:00Z',
+      revokedBy: 'admin-1',
+    };
+
+    vi.mocked(listAssignments)
+      .mockResolvedValueOnce({
+        items: [assignment],
+        offset: 0,
+        hasMore: false,
+      })
+      .mockResolvedValue({
+        items: [revoked],
+        offset: 0,
+        hasMore: false,
+      });
+
+    vi.mocked(revokeAssignment).mockResolvedValue(revoked);
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Révoquer' }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Motif'), {
+      target: { value: 'Fin de contrat' },
+    });
+
+    fireEvent.click(
+      screen.getByLabelText('Je confirme cette opération.'),
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmer la révocation',
+      }),
+    );
+
+    expect(await screen.findByText('Révoquée')).toBeInTheDocument();
+
+    expect(revokeAssignment).toHaveBeenCalledWith(
+      'network-rge',
+      'assignment-1',
+      {
+        expectedRevision: 1,
+        reason: 'Fin de contrat',
+      },
+    );
+
+    expect(screen.getByText('Révision 2')).toBeInTheDocument();
+    expect(listAssignments).toHaveBeenCalledTimes(2);
+  });
+
+  it('restaure puis actualise la carte', async () => {
+    const revoked = {
+      ...assignment,
+      revision: 2,
+      revokedAt: '2026-12-27T20:00:00Z',
+      revokedBy: 'admin-1',
+    };
+
+    const restored = {
+      ...assignment,
+      revision: 3,
+    };
+
+    vi.mocked(listAssignments)
+      .mockResolvedValueOnce({
+        items: [revoked],
+        offset: 0,
+        hasMore: false,
+      })
+      .mockResolvedValue({
+        items: [restored],
+        offset: 0,
+        hasMore: false,
+      });
+
+    vi.mocked(restoreAssignment).mockResolvedValue(restored);
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Restaurer' }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Motif'), {
+      target: { value: 'Reprise du contrat' },
+    });
+
+    fireEvent.click(
+      screen.getByLabelText('Je confirme cette opération.'),
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmer la restauration',
+      }),
+    );
+
+    expect(await screen.findByText('Affectée')).toBeInTheDocument();
+
+    expect(restoreAssignment).toHaveBeenCalledWith(
+      'network-rge',
+      'version-1',
+      'assignment-1',
+      {
+        expectedRevision: 2,
+        reason: 'Reprise du contrat',
+      },
+    );
+
+    expect(screen.getByText('Révision 3')).toBeInTheDocument();
+  });
+
+  it('interdit les modifications sur une version active', async () => {
+    renderAssignments(true);
+
+    await screen.findByText('Affectée');
+
+    expect(
+      screen.queryByRole('button', { name: 'Révoquer' }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', { name: 'Restaurer' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('interdit la restauration d’une ligne absente', async () => {
+    vi.mocked(listAssignments).mockResolvedValue({
+      items: [{
+        ...assignment,
+        revision: 2,
+        routePresent: false,
+        revokedAt: '2026-12-27T20:00:00Z',
+        revokedBy: 'admin-1',
+      }],
+      offset: 0,
+      hasMore: false,
+    });
+
+    renderAssignments();
+
+    await screen.findByText('Révoquée');
+
+    expect(
+      screen.queryByRole('button', { name: 'Restaurer' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('annule une révocation sans mutation', async () => {
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Révoquer' }),
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Annuler' }),
+    );
+
+    expect(screen.queryByLabelText('Motif')).not.toBeInTheDocument();
+    expect(revokeAssignment).not.toHaveBeenCalled();
+
+    expect(
+      screen.getByRole('button', { name: 'Révoquer' }),
+    ).toBeEnabled();
+  });
+
+  it('empêche plusieurs modifications simultanées', async () => {
+    vi.mocked(listAssignments).mockResolvedValue({
+      items: [
+        assignment,
+        {
+          ...assignment,
+          id: 'assignment-2',
+          routeShortName: '57R007',
+        },
+      ],
+      offset: 0,
+      hasMore: true,
+    });
+
+    renderAssignments();
+
+    const buttons = await screen.findAllByRole('button', {
+      name: 'Révoquer',
+    });
+
+    fireEvent.click(buttons[0]);
+
+    expect(screen.getAllByLabelText('Motif')).toHaveLength(1);
+
+    expect(
+      screen.getByRole('button', { name: 'Révoquer' }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', { name: 'Suivant' }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', { name: 'Actualiser' }),
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Nouvelle affectation',
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it('affiche un état vide', async () => {

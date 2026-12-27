@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { AssignmentLifecycle } from '@/features/networks/assignment-lifecycle';
 import { AssignmentCreate } from '@/features/networks/assignment-create';
 import { useQuery } from '@tanstack/react-query';
 import { Bus, Building2, MapPin, RefreshCw } from 'lucide-react';
@@ -24,8 +25,10 @@ type Props = {
 
 function AssignmentCard({
   assignment,
+  children,
 }: {
   assignment: AssignmentListItem;
+  children?: ReactNode;
 }) {
   const revoked = assignment.revokedAt != null;
 
@@ -111,6 +114,8 @@ function AssignmentCard({
           Révision {assignment.revision}
         </p>
       </div>
+
+      {children}
     </article>
   );
 }
@@ -123,6 +128,10 @@ function AssignmentList({
   const [offset, setOffset] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [created, setCreated] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const editing = !active && editingId !== null;
 
   const assignments = useQuery({
     queryKey: [
@@ -149,12 +158,14 @@ function AssignmentList({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {!active && !showCreate && (
+          {!active && !showCreate && !editing && (
             <Button
               type="button"
               size="sm"
               onClick={() => {
                 setCreated(false);
+                setUpdated(false);
+                setEditingId(null);
                 setShowCreate(true);
               }}
             >
@@ -166,7 +177,7 @@ function AssignmentList({
             type="button"
             variant="outline"
             size="sm"
-            disabled={assignments.isFetching}
+            disabled={assignments.isFetching || editing || showCreate}
             onClick={() => void assignments.refetch()}
           >
             <RefreshCw className="mr-2 size-4" />
@@ -180,6 +191,34 @@ function AssignmentList({
           Affectation créée avec succès.
         </p>
       )}
+
+      {updated && (
+        <p role="status" className="text-sm text-primary">
+          Affectation mise à jour avec succès.
+        </p>
+      )}
+
+      {editing &&
+        (!assignments.isSuccess ||
+          !assignments.data.items.some(
+            (item) => item.id === editingId,
+          )) && (
+          <Alert>
+            <AlertDescription className="space-y-3">
+              <p>
+                L’affectation sélectionnée n’est plus disponible.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditingId(null)}
+              >
+                Fermer
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
 
       {!active && showCreate && (
         <AssignmentCreate
@@ -225,7 +264,52 @@ function AssignmentList({
               <AssignmentCard
                 key={assignment.id}
                 assignment={assignment}
-              />
+              >
+                {!active && editingId === assignment.id ? (
+                  <AssignmentLifecycle
+                    assignment={assignment}
+                    versionId={versionId}
+                    active={active}
+                    onCancel={() => setEditingId(null)}
+                    onUpdated={() => {
+                      setEditingId(null);
+                      setCreated(false);
+                      setUpdated(true);
+                    }}
+                  />
+                ) : (
+                  !active &&
+                  (assignment.revokedAt == null ||
+                    assignment.routePresent) && (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={
+                          assignment.revokedAt == null
+                            ? 'text-destructive'
+                            : ''
+                        }
+                        disabled={
+                          editing ||
+                          showCreate ||
+                          assignments.isFetching
+                        }
+                        onClick={() => {
+                          setCreated(false);
+                          setUpdated(false);
+                          setEditingId(assignment.id);
+                        }}
+                      >
+                        {assignment.revokedAt == null
+                          ? 'Révoquer'
+                          : 'Restaurer'}
+                      </Button>
+                    </div>
+                  )
+                )}
+              </AssignmentCard>
             ))}
           </div>
         </>
@@ -236,7 +320,12 @@ function AssignmentList({
           type="button"
           variant="outline"
           size="sm"
-          disabled={offset === 0 || assignments.isFetching}
+          disabled={
+            offset === 0 ||
+            assignments.isFetching ||
+            editing ||
+            showCreate
+          }
           onClick={() =>
             setOffset((current) =>
               Math.max(0, current - ASSIGNMENT_PAGE_SIZE),
@@ -256,6 +345,8 @@ function AssignmentList({
           size="sm"
           disabled={
             !assignments.data?.hasMore ||
+            editing ||
+            showCreate ||
             assignments.isFetching ||
             assignments.isError ||
             offset + ASSIGNMENT_PAGE_SIZE > 10000
@@ -284,7 +375,7 @@ function AssignmentList({
 export function VersionAssignments(props: Props) {
   return (
     <AssignmentList
-      key={`${props.networkId}:${props.versionId}`}
+      key={`${props.networkId}:${props.versionId}:${props.active}`}
       {...props}
     />
   );

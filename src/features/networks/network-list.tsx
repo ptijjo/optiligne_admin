@@ -7,6 +7,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { Button } from '@/components/ui/button';
+import { VersionCatalog } from '@/features/networks/version-catalog';
+
 import {
   Card,
   CardContent,
@@ -24,7 +27,14 @@ import { cn } from '@/lib/utils';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 
-function VersionCard({ version }: { version: NetworkVersion }) {
+function VersionCard({
+  version,
+  networkId,
+}: {
+  version: NetworkVersion;
+  networkId: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const stats = [
     { label: 'Lignes', value: version.route_count },
     { label: 'Courses', value: version.trip_count },
@@ -52,6 +62,22 @@ function VersionCard({ version }: { version: NetworkVersion }) {
         </p>
       </CardHeader>
 
+      <Button
+  variant="outline"
+  onClick={() => setExpanded(!expanded)}
+  aria-expanded={expanded}
+>
+  {expanded
+    ? 'Masquer le catalogue'
+    : 'Consulter les lignes'}
+</Button>
+
+{expanded && (
+  <VersionCatalog
+    networkId={networkId}
+    versionId={version.id}
+  />
+      )}
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {stats.map((stat) => (
@@ -202,10 +228,11 @@ export function NetworkList() {
           )}
 
           {versions.data?.map((version) => (
-            <VersionCard
-              key={version.id}
-              version={version}
-            />
+           <VersionCard
+           key={version.id}
+           version={version}
+           networkId={selected.id}
+         />
           ))}
         </section>
       )}

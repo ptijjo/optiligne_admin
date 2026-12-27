@@ -7,6 +7,7 @@ import {
   listAssignments,
   revokeAssignment,
   restoreAssignment,
+  listAssignmentHistory,
   assignmentListItemSchema,
   type AssignmentListItem,
 } from '../assignment-api';
@@ -22,6 +23,7 @@ vi.mock('../assignment-api', async (importOriginal) => {
     listAssignments: vi.fn(),
     revokeAssignment: vi.fn(),
     restoreAssignment: vi.fn(),
+    listAssignmentHistory: vi.fn(),
   };
 });
 
@@ -379,6 +381,180 @@ describe('VersionAssignments', () => {
         name: 'Nouvelle affectation',
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('affiche les événements et les motifs enregistrés', async () => {
+    vi.mocked(listAssignmentHistory).mockResolvedValue({
+      items: [
+        {
+          revision: 3,
+          action: 'restored',
+          requestedBy: 'admin-2',
+          reason: 'Reprise du contrat',
+          createdAt: '2026-12-27T20:00:00Z',
+        },
+        {
+          revision: 2,
+          action: 'revoked',
+          requestedBy: 'admin-1',
+          reason: 'Fin de contrat',
+          createdAt: '2026-12-27T19:00:00Z',
+        },
+        {
+          revision: 1,
+          action: 'created',
+          requestedBy: 'admin-1',
+          reason: null,
+          createdAt: '2026-12-27T18:00:00Z',
+        },
+      ],
+      offset: 0,
+      hasMore: false,
+    });
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Historique' }),
+    );
+
+    expect(await screen.findByText('Restauration')).toBeInTheDocument();
+    expect(screen.getByText('Révocation')).toBeInTheDocument();
+    expect(screen.getByText('Création')).toBeInTheDocument();
+    expect(screen.getByText('Reprise du contrat')).toBeInTheDocument();
+    expect(screen.getByText('Fin de contrat')).toBeInTheDocument();
+    expect(screen.getByText('Auteur : admin-2')).toBeInTheDocument();
+
+    expect(listAssignmentHistory).toHaveBeenCalledWith(
+      'network-rge',
+      'assignment-1',
+      0,
+    );
+  });
+
+  it('autorise la consultation sur une version active', async () => {
+    vi.mocked(listAssignmentHistory).mockResolvedValue({
+      items: [],
+      offset: 0,
+      hasMore: false,
+    });
+
+    renderAssignments(true);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Historique' }),
+    );
+
+    expect(
+      await screen.findByText(
+        'Aucun événement enregistré sur cette page.',
+      ),
+    ).toBeInTheDocument();
+
+    expect(revokeAssignment).not.toHaveBeenCalled();
+    expect(restoreAssignment).not.toHaveBeenCalled();
+  });
+
+  it('permet de fermer l’historique', async () => {
+    vi.mocked(listAssignmentHistory).mockResolvedValue({
+      items: [],
+      offset: 0,
+      hasMore: false,
+    });
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Historique' }),
+    );
+
+    await screen.findByText('Historique des opérations');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Masquer l’historique' }),
+    );
+
+    expect(
+      screen.queryByText('Historique des opérations'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('permet de réessayer après une erreur de chargement', async () => {
+    vi.mocked(listAssignmentHistory)
+      .mockRejectedValueOnce(new Error('API unavailable'))
+      .mockResolvedValue({
+        items: [],
+        offset: 0,
+        hasMore: false,
+      });
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Historique' }),
+    );
+
+    await screen.findByText('Impossible de charger l’historique.');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actualiser l’historique' }),
+    );
+
+    expect(
+      await screen.findByText(
+        'Aucun événement enregistré sur cette page.',
+      ),
+    ).toBeInTheDocument();
+
+    expect(listAssignmentHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it('pagine les événements par groupes de 50', async () => {
+    vi.mocked(listAssignmentHistory)
+      .mockResolvedValueOnce({
+        items: [{
+          revision: 51,
+          action: 'restored',
+          requestedBy: 'admin-1',
+          reason: 'Dernière opération',
+          createdAt: '2026-12-27T20:00:00Z',
+        }],
+        offset: 0,
+        hasMore: true,
+      })
+      .mockResolvedValue({
+        items: [{
+          revision: 1,
+          action: 'created',
+          requestedBy: 'admin-1',
+          reason: null,
+          createdAt: '2026-12-27T18:00:00Z',
+        }],
+        offset: 50,
+        hasMore: false,
+      });
+
+    renderAssignments();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Historique' }),
+    );
+
+    await screen.findByText('Dernière opération');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Page suivante de l’historique',
+      }),
+    );
+
+    expect(await screen.findByText('Création')).toBeInTheDocument();
+
+    expect(listAssignmentHistory).toHaveBeenCalledWith(
+      'network-rge',
+      'assignment-1',
+      50,
+    );
   });
 
   it('affiche un état vide', async () => {

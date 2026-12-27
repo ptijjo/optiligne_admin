@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { AssignmentLifecycle } from '@/features/networks/assignment-lifecycle';
+import { AssignmentHistory } from '@/features/networks/assignment-history';
 import { AssignmentCreate } from '@/features/networks/assignment-create';
 import { useQuery } from '@tanstack/react-query';
 import { Bus, Building2, MapPin, RefreshCw } from 'lucide-react';
@@ -130,6 +131,7 @@ function AssignmentList({
   const [created, setCreated] = useState(false);
   const [updated, setUpdated] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
   const editing = !active && editingId !== null;
 
@@ -166,6 +168,7 @@ function AssignmentList({
                 setCreated(false);
                 setUpdated(false);
                 setEditingId(null);
+                setHistoryId(null);
                 setShowCreate(true);
               }}
             >
@@ -278,10 +281,29 @@ function AssignmentList({
                     }}
                   />
                 ) : (
-                  !active &&
-                  (assignment.revokedAt == null ||
-                    assignment.routePresent) && (
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={historyId === assignment.id}
+                        disabled={editing || showCreate}
+                        onClick={() =>
+                          setHistoryId((current) =>
+                            current === assignment.id
+                              ? null
+                              : assignment.id,
+                          )
+                        }
+                      >
+                        {historyId === assignment.id
+                          ? 'Masquer l’historique'
+                          : 'Historique'}
+                      </Button>
+
+                      {!active &&
+                        (assignment.revokedAt == null ||
+                          assignment.routePresent) && (
                       <Button
                         type="button"
                         variant="outline"
@@ -299,6 +321,7 @@ function AssignmentList({
                         onClick={() => {
                           setCreated(false);
                           setUpdated(false);
+                          setHistoryId(null);
                           setEditingId(assignment.id);
                         }}
                       >
@@ -306,9 +329,18 @@ function AssignmentList({
                           ? 'Révoquer'
                           : 'Restaurer'}
                       </Button>
+                      )}
                     </div>
-                  )
                 )}
+
+                {historyId === assignment.id &&
+                  !editing &&
+                  !showCreate && (
+                    <AssignmentHistory
+                      networkId={networkId}
+                      assignmentId={assignment.id}
+                    />
+                  )}
               </AssignmentCard>
             ))}
           </div>
@@ -326,11 +358,12 @@ function AssignmentList({
             editing ||
             showCreate
           }
-          onClick={() =>
+          onClick={() => {
+            setHistoryId(null);
             setOffset((current) =>
               Math.max(0, current - ASSIGNMENT_PAGE_SIZE),
-            )
-          }
+            );
+          }}
         >
           Précédent
         </Button>
@@ -351,11 +384,12 @@ function AssignmentList({
             assignments.isError ||
             offset + ASSIGNMENT_PAGE_SIZE > 10000
           }
-          onClick={() =>
+          onClick={() => {
+            setHistoryId(null);
             setOffset((current) =>
               current + ASSIGNMENT_PAGE_SIZE,
-            )
-          }
+            );
+          }}
         >
           Suivant
         </Button>

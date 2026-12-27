@@ -33,7 +33,7 @@ export async function loginWithPassword(input: LoginInput): Promise<User> {
   return parsed.data.data.user;
 }
 
-export async function restoreSession(): Promise<User | null> {
+async function restoreSessionOnce(): Promise<User | null> {
   const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
   if (!res.ok) {
     setAccessToken(null);
@@ -47,6 +47,23 @@ export async function restoreSession(): Promise<User | null> {
   }
   setAccessToken(parsed.data.data.accessToken);
   return parsed.data.data.user ?? null;
+}
+
+let restoreInFlight: Promise<User | null> | null = null;
+
+export function restoreSession(): Promise<User | null> {
+  if (!restoreInFlight) {
+    restoreInFlight = restoreSessionOnce()
+      .catch(() => {
+        setAccessToken(null);
+        return null;
+      })
+      .finally(() => {
+        restoreInFlight = null;
+      });
+  }
+
+  return restoreInFlight;
 }
 
 export async function logout(): Promise<void> {

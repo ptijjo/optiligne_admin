@@ -42,8 +42,10 @@ const numberFormatter = new Intl.NumberFormat('fr-FR');
 
 function ReportCard({
     report,
+    active,
   }: {
     report: ReconciliationRun;
+    active: boolean;
   }) {
     const [expanded, setExpanded] = useState(false);
 
@@ -158,6 +160,7 @@ function ReportCard({
     key={report.id}
     networkId={report.networkId}
     runId={report.id}
+    active={active}
   />
 )}
     </article>
@@ -302,6 +305,7 @@ export function VersionReconciliations({
         <ReportCard
           key={report.id}
           report={report}
+          active={active}
         />
       ))}
 

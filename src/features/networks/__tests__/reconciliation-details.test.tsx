@@ -109,6 +109,7 @@ import {
         <ReconciliationDetails
           networkId="network-casas"
           runId="report-1"
+          active={false}
         />
       </QueryClientProvider>,
     );
@@ -251,7 +252,9 @@ import {
       renderDetails();
 
       expect(
-        await screen.findByText('Conserver ma correction'),
+        await screen.findByText('Conserver ma correction', {
+          selector: 'p',
+        }),
       ).toBeInTheDocument();
 
       expect(

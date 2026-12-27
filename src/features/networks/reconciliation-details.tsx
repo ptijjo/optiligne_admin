@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
+import {
+    ReconciliationDecision,
+  } from '@/features/networks/reconciliation-decision';
 
 import {
   getReconciliationDetails,
@@ -23,9 +26,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type Props = {
-  networkId: string;
-  runId: string;
-};
+    networkId: string;
+    runId: string;
+    active: boolean;
+  };
 
 const statusLabels: Record<
   ReconciliationStatus,
@@ -144,10 +148,20 @@ function PositionCard({
 }
 
 function ReconciliationItemCard({
-  item,
-}: {
-  item: ReconciliationItem;
-}) {
+    item,
+    networkId,
+    runId,
+    targetVersionId,
+    readOnly,
+    disabled,
+  }: {
+    item: ReconciliationItem;
+    networkId: string;
+    runId: string;
+    targetVersionId: string;
+    readOnly: boolean;
+    disabled: boolean;
+  }) {
   const requiresDecision =
     item.status === 'conflict' ||
     item.status === 'orphaned';
@@ -260,14 +274,25 @@ function ReconciliationItemCard({
             Révision de la décision : {item.decision.revision}
           </p>
         </div>
-      )}
+          )}
+
+          <ReconciliationDecision
+  key={`${item.id}:${item.decision?.revision ?? 0}`}
+  item={item}
+  networkId={networkId}
+  runId={runId}
+  targetVersionId={targetVersionId}
+  readOnly={readOnly}
+  disabled={disabled}
+/>
     </article>
   );
 }
 
 export function ReconciliationDetails({
   networkId,
-  runId,
+    runId,
+    active,
 }: Props) {
   const [offset, setOffset] = useState(0);
 
@@ -290,6 +315,8 @@ export function ReconciliationDetails({
 
     enabled: Boolean(networkId && runId),
   });
+
+  const report = details.data?.run;
 
   return (
     <section className="space-y-3 border-t pt-4">
@@ -328,12 +355,21 @@ export function ReconciliationDetails({
           </p>
         )}
 
-      {details.data?.items.map((item) => (
-        <ReconciliationItemCard
-          key={item.id}
-          item={item}
-        />
-      ))}
+{report && details.data?.items.map((item) => (
+  <ReconciliationItemCard
+    key={item.id}
+    item={item}
+    networkId={networkId}
+    runId={runId}
+    targetVersionId={report.targetVersionId}
+    readOnly={
+      active ||
+      Boolean(report.appliedAt) ||
+      details.isError
+    }
+    disabled={details.isFetching}
+  />
+))}
 
       {(offset > 0 || details.data?.hasMore) && (
         <div className="flex flex-wrap items-center justify-between gap-2">

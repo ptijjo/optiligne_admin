@@ -183,3 +183,33 @@ export function getReconciliationDetails(
     },
   );
 }
+
+export type ReconciliationDecisionRequest = {
+    action: ReconciliationChoice;
+    expectedRevision: number;
+    customPosition?: Position;
+  };
+
+  const recordedDecisionSchema =
+    reconciliationDecisionSchema.extend({
+      itemId: z.string(),
+      createdAt: z.string(),
+    });
+
+  export function recordReconciliationDecision(
+    networkId: string,
+    runId: string,
+    itemId: string,
+    request: ReconciliationDecisionRequest,
+  ) {
+    const path =
+      `/admin/networks/${encodeURIComponent(networkId)}` +
+      `/reconciliations/${encodeURIComponent(runId)}` +
+      `/items/${encodeURIComponent(itemId)}/decisions`;
+
+    return api.post(
+      path,
+      request,
+      recordedDecisionSchema,
+    );
+  }

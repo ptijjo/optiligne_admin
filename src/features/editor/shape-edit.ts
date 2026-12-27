@@ -107,7 +107,7 @@ export function replaceStroke(shape: LineString, strokeLngLat: number[][]): Line
   const end = strokeLngLat[strokeLngLat.length - 1];
   let from = closestVertexIndex(shape, start[1], start[0]);
   let to = closestVertexIndex(shape, end[1], end[0]);
-  let stroke = strokeLngLat.map((pt) => [...pt]);
+  const stroke = strokeLngLat.map((pt) => [...pt]);
   if (from > to) {
     const tmp = from;
     from = to;

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { api } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import { networkCircuitWriteKey } from '@/features/networks/network-permissions-api';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { editorStopSchema } from '@/features/editor/schemas';
@@ -118,40 +119,24 @@ export function VersionCircuit({
   });
 
   const mutation = useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: networkCircuitWriteKey(networkId),
-    retry: false,
     mutationFn: (position: PendingPosition) =>
-      api.patch(
-        `${base}/stops/position`,
-        {
-          ...position,
-          routeId,
-          tripId,
-        },
-        correctionResponseSchema,
+      runNetworkDraftWrite(() =>
+        api.patch(
+          `${base}/stops/position`,
+          {
+            ...position,
+            routeId,
+            tripId,
+          },
+          correctionResponseSchema,
+        ),
       ),
 
-    onSuccess: async (result, position) => {
-      client.setQueryData<z.infer<typeof circuitSchema>>(
-        queryKey,
-        (previous) =>
-          previous
-            ? {
-                ...previous,
-                stops: previous.stops.map((stop) =>
-                  stop.stopId === position.stopId
-                    ? {
-                        ...stop,
-                        lat: position.lat,
-                        lng: position.lng,
-                        revision: result.revision,
-                      }
-                    : stop,
-                ),
-              }
-            : previous,
-      );
-
+    onSuccess: async () => {
+      // A write receipt can arrive after revocation. Let the server
+      // reload active readers instead of inserting its data into cache.
       setPending(null);
       setMessage('Correction enregistrée.');
 
@@ -171,11 +156,15 @@ export function VersionCircuit({
       if (isApiError(error) && (error.status === 401 || error.status === 403)) {
         return;
       }
+      if (isApiError(error) && error.code === 'offline') {
+        setMessage(error.message);
+        return;
+      }
       setMessage(
         'Enregistrement non confirmé. Le circuit a été actualisé.',
       );
 
-      await circuit.refetch();
+      await client.invalidateQueries({ queryKey, exact: true });
     },
   });
 

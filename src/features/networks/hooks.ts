@@ -14,8 +14,8 @@ import {
 } from '@/features/networks/api';
 
 import { networkUploadKey } from '@/features/networks/network-permissions-api';
-
-import type { ImportJob } from '@/features/networks/types';
+import { isApiError } from '@/api/errors';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 export function useNetworks() {
   return useQuery({
@@ -66,30 +66,25 @@ export function useUploadNetworkArchive(
   ];
 
   return useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: networkUploadKey(networkId),
     mutationFn: (file: File) =>
-      uploadNetworkArchive(networkId, file),
+      runNetworkDraftWrite(() => uploadNetworkArchive(networkId, file)),
 
-    retry: false,
-
-    onSuccess: (job) => {
-      queryClient.setQueryData<ImportJob[]>(
-        queryKey,
-        (previous) => [
-          job,
-          ...(previous ?? []).filter(
-            (item) => item.id !== job.id,
-          ),
-        ].slice(0, 20),
-      );
-
-      void queryClient.invalidateQueries({
+    onSuccess: async () => {
+      // Do not seed the cache from a late write receipt. Refresh only
+      // existing active readers; after revocation there are none.
+      await queryClient.invalidateQueries({
         queryKey,
         exact: true,
       });
     },
 
-    onError: () => {
+    onError: (error) => {
+      if (isApiError(error) &&
+          (error.status === 401 || error.status === 403 || error.code === 'offline')) {
+        return;
+      }
       void queryClient.invalidateQueries({
         queryKey,
         exact: true,

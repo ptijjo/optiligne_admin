@@ -4,6 +4,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/errors';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -76,25 +77,25 @@ function LifecycleForm({
         !normalizedReason.includes('\0');
 
     const mutation = useMutation({
+        ...networkDraftMutationOptions,
         mutationKey: ['networks', snapshot.networkId, 'assignment-write', versionId, snapshot.id, restoring ? 'restore' : 'revoke'],
-        mutationFn: (request: AssignmentLifecycleRequest) => {
-            if (restoring) {
-                return restoreAssignment(
+        mutationFn: (request: AssignmentLifecycleRequest) =>
+            runNetworkDraftWrite(() => {
+                if (restoring) {
+                    return restoreAssignment(
+                        snapshot.networkId,
+                        versionId,
+                        snapshot.id,
+                        request,
+                    );
+                }
+
+                return revokeAssignment(
                     snapshot.networkId,
-                    versionId,
                     snapshot.id,
                     request,
                 );
-            }
-
-            return revokeAssignment(
-                snapshot.networkId,
-                snapshot.id,
-                request,
-            );
-        },
-
-        retry: false,
+            }),
 
         onSuccess: () => {
             void queryClient.invalidateQueries({

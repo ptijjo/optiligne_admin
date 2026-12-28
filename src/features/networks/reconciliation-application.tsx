@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert';
 
 import { Button } from '@/components/ui/button';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 type Props = {
   report: ReconciliationRun;
@@ -51,29 +52,27 @@ export function ReconciliationApplication({
   const queryClient = useQueryClient();
 
   const prepare = useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: ['networks', report.networkId, 'reconciliation-write', report.id, 'prepare'],
     mutationFn: () =>
-      prepareReconciliationApplication(
+      runNetworkDraftWrite(() => prepareReconciliationApplication(
         report.networkId,
         report.targetVersionId,
         report.id,
-      ),
-
-    retry: false,
+      )),
   });
 
   const apply = useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: ['networks', report.networkId, 'reconciliation-write', report.id, 'apply'],
     mutationFn: (
       expectedDecisions: ExpectedReconciliationDecision[],
     ) =>
-      applyReconciliationRun(
+      runNetworkDraftWrite(() => applyReconciliationRun(
         report.networkId,
         report.id,
         expectedDecisions,
-      ),
-
-    retry: false,
+      )),
 
     onSuccess: async () => {
       await queryClient.invalidateQueries({

@@ -33,6 +33,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 type Props = {
   networkId: string;
@@ -210,14 +211,13 @@ export function VersionReconciliations({
   });
 
   const create = useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: ['networks', networkId, 'reconciliation-write', versionId, 'create'],
     mutationFn: () =>
-      createReconciliation(
+      runNetworkDraftWrite(() => createReconciliation(
         networkId,
         versionId,
-      ),
-
-    retry: false,
+      )),
 
     onSuccess: async () => {
       setOffset(0);

@@ -18,6 +18,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 import {
   Alert,
@@ -82,16 +83,15 @@ export function ReconciliationDecision({
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
+    ...networkDraftMutationOptions,
     mutationKey: ['networks', networkId, 'reconciliation-write', runId, item.id, 'decision'],
     mutationFn: (request: ReconciliationDecisionRequest) =>
-      recordReconciliationDecision(
+      runNetworkDraftWrite(() => recordReconciliationDecision(
         networkId,
         runId,
         item.id,
         request,
-      ),
-
-    retry: false,
+      )),
 
     onSuccess: async () => {
       await Promise.all([

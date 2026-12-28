@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { api } from '@/api/client';
 import { ApiError } from '@/api/errors';
+import { networkDraftMutationOptions, runNetworkDraftWrite } from '@/features/networks/network-draft-mutation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -131,11 +132,10 @@ function AssignmentCreateForm({
     );
 
     const mutation = useMutation({
+        ...networkDraftMutationOptions,
         mutationKey: ['networks', networkId, 'assignment-write', versionId, 'create'],
         mutationFn: (request: CreateAssignmentRequest) =>
-            createAssignment(networkId, versionId, request),
-
-        retry: false,
+            runNetworkDraftWrite(() => createAssignment(networkId, versionId, request)),
 
         onSuccess: () => {
             void queryClient.invalidateQueries({

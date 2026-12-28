@@ -93,6 +93,7 @@ describe('VersionCatalog', () => {
       '/admin/networks/network-casas/versions/version-1/trips',
       expect.anything(),
       {
+        signal: expect.any(AbortSignal),
         query: {
           route_id: 'casas:R1',
           offset: '0',

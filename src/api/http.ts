@@ -110,7 +110,8 @@ if (!formData) {
 
   if (res.status === 401 && !options.skipRefresh && !options.skipAuth) {
     const ok = await tryRefresh();
-    if (ok) {
+    // Refresh the session, but never silently replay a refused write.
+    if (ok && (options.method ?? 'GET') === 'GET') {
       return send(path, dataSchema, { ...options, skipRefresh: true });
     }
   }

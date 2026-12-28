@@ -64,8 +64,10 @@ export function VersionCatalog({
       search,
       routeOffset,
     ],
-    queryFn: () =>
+    retry: false,
+    queryFn: ({ signal }) =>
       api.get(`${base}/routes`, routePageSchema, {
+        signal,
         query: {
           q: search.trim(),
           offset: String(routeOffset),
@@ -82,8 +84,10 @@ export function VersionCatalog({
       selectedRoute,
       tripOffset,
     ],
-    queryFn: () =>
+    retry: false,
+    queryFn: ({ signal }) =>
       api.get(`${base}/trips`, tripPageSchema, {
+        signal,
         query: {
           route_id: selectedRoute,
           offset: String(tripOffset),

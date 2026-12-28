@@ -135,6 +135,7 @@ function renderCircuit() {
   return render(
     <QueryClientProvider client={client}>
       <VersionCircuit
+        canEdit={true}
         networkId="network-casas"
         versionId="version-1"
         routeId="casas:R1"
@@ -164,6 +165,7 @@ describe('VersionCircuit', () => {
       '/admin/networks/network-casas/versions/version-1/circuit',
       expect.anything(),
       {
+        signal: expect.any(AbortSignal),
         query: {
           route_id: 'casas:R1',
           trip_id: 'casas:T1',

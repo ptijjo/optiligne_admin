@@ -18,11 +18,12 @@ function isDraftRead(key: QueryKey, networkId: string) {
     (key[2] === 'versions' || key[2] === 'imports' ||
       key[2] === 'assignment-options' || key[2] === 'assignment-history' ||
       key[2] === 'reconciliations' || key[3] === 'reconciliations' ||
-      key[3] === 'assignments' || key[3] === 'assignment-create-routes');
+      key[3] === 'assignments' || key[3] === 'assignment-create-routes' ||
+      key[3] === 'routes' || key[3] === 'trips' || key[3] === 'circuit');
 }
 
 function isDraftMutation(key: QueryKey | undefined, networkId: string) {
-  return key?.[0] === 'networks' && key[1] === networkId && (key[2] === 'import-upload' || key[2] === 'assignment-write' || key[2] === 'reconciliation-write');
+  return key?.[0] === 'networks' && key[1] === networkId && (key[2] === 'import-upload' || key[2] === 'assignment-write' || key[2] === 'reconciliation-write' || key[2] === 'circuit-write');
 }
 
 function permissionDenied(error: unknown) {

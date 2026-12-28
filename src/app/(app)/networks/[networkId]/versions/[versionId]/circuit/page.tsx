@@ -4,6 +4,7 @@ import { Suspense, use } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import { VersionCircuit } from '@/features/networks/version-circuit';
+import { NetworkPermissionGate } from '@/features/networks/network-permissions';
 
 type Props = {
   params: Promise<{
@@ -24,18 +25,24 @@ function CircuitPageInner({ params }: Props) {
   }
 
   return (
-    <VersionCircuit
-      key={JSON.stringify([
-        networkId,
-        versionId,
-        routeId,
-        tripId,
-      ])}
-      networkId={networkId}
-      versionId={versionId}
-      routeId={routeId}
-      tripId={tripId}
-    />
+    <NetworkPermissionGate key={networkId} networkId={networkId}>
+      {({ canEdit }) => (
+        <VersionCircuit
+          key={JSON.stringify([
+            networkId,
+            versionId,
+            routeId,
+            tripId,
+            canEdit,
+          ])}
+          networkId={networkId}
+          versionId={versionId}
+          routeId={routeId}
+          tripId={tripId}
+          canEdit={canEdit}
+        />
+      )}
+    </NetworkPermissionGate>
   );
 }
 

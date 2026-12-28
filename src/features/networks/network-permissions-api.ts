@@ -33,3 +33,7 @@ export function networkPermissionsKey(networkId: string) {
 export function networkUploadKey(networkId: string) {
   return ['networks', networkId, 'import-upload'] as const;
 }
+
+export function networkCircuitWriteKey(networkId: string) {
+  return ['networks', networkId, 'circuit-write'] as const;
+}

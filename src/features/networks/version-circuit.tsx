@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { api } from '@/api/client';
+import { isApiError } from '@/api/errors';
+import { networkCircuitWriteKey } from '@/features/networks/network-permissions-api';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { editorStopSchema } from '@/features/editor/schemas';
@@ -52,6 +54,7 @@ type Props = {
   versionId: string;
   routeId: string;
   tripId: string;
+  canEdit: boolean;
 };
 
 type PendingPosition = {
@@ -79,6 +82,7 @@ export function VersionCircuit({
   versionId,
   routeId,
   tripId,
+  canEdit,
 }: Props) {
   const client = useQueryClient();
 
@@ -102,8 +106,10 @@ export function VersionCircuit({
 
   const circuit = useQuery({
     queryKey,
-    queryFn: () =>
+    retry: false,
+    queryFn: ({ signal }) =>
       api.get(base, circuitSchema, {
+        signal,
         query: {
           route_id: routeId,
           trip_id: tripId,
@@ -112,6 +118,8 @@ export function VersionCircuit({
   });
 
   const mutation = useMutation({
+    mutationKey: networkCircuitWriteKey(networkId),
+    retry: false,
     mutationFn: (position: PendingPosition) =>
       api.patch(
         `${base}/stops/position`,
@@ -157,8 +165,12 @@ export function VersionCircuit({
       });
     },
 
-    onError: async () => {
+    onError: async (error) => {
       setPending(null);
+      // A refusal is handled by the permission gate, not by a new circuit read.
+      if (isApiError(error) && (error.status === 401 || error.status === 403)) {
+        return;
+      }
       setMessage(
         'Enregistrement non confirmé. Le circuit a été actualisé.',
       );
@@ -182,9 +194,14 @@ export function VersionCircuit({
   }
 
   const data = circuit.data;
+  const canCorrect = canEdit && !data.active;
+  const editableStop = (stop: z.infer<typeof circuitStopSchema>) =>
+    canCorrect && stop.canEdit && !stop.needsRebase;
+  const pendingStop = pending && data.stops.find((stop) => stop.stopId === pending.stopId);
+  const canSave = Boolean(pendingStop && editableStop(pendingStop));
 
   const stops = data.stops.map((stop) =>
-    pending?.stopId === stop.stopId
+    canSave && pending?.stopId === stop.stopId
       ? {
           ...stop,
           lat: pending.lat,
@@ -202,7 +219,7 @@ export function VersionCircuit({
       (item) => item.stopId === stopId,
     );
 
-    if (!stop?.canEdit || pending || mutation.isPending) {
+    if (!stop || !editableStop(stop) || pending || mutation.isPending) {
       return;
     }
 
@@ -239,7 +256,9 @@ export function VersionCircuit({
         <AlertDescription>
           {data.active
             ? 'Version active — consultation uniquement.'
-            : 'Version non publiée. Les déplacements sont conservés comme corrections manuelles.'}
+            : canCorrect
+              ? 'Version non publiée. Les déplacements sont conservés comme corrections manuelles.'
+              : 'Version non publiée — consultation uniquement.'}
         </AlertDescription>
       </Alert>
 
@@ -261,7 +280,9 @@ export function VersionCircuit({
       {pending && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
           <span className="flex-1 text-sm">
-            Nouvelle position à enregistrer.
+            {canSave
+              ? 'Nouvelle position à enregistrer.'
+              : 'Cette correction ne peut plus être enregistrée. Annulez le déplacement.'}
           </span>
 
           <Button
@@ -272,12 +293,16 @@ export function VersionCircuit({
             Annuler
           </Button>
 
-          <Button
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate(pending)}
-          >
-            Enregistrer la correction
-          </Button>
+          {canSave && (
+            <Button
+              disabled={mutation.isPending}
+              onClick={() => {
+                if (canSave && !mutation.isPending) mutation.mutate(pending);
+              }}
+            >
+              Enregistrer la correction
+            </Button>
+          )}
         </div>
       )}
 
@@ -292,16 +317,16 @@ export function VersionCircuit({
             editShapeMode={false}
             pickStopsMode={false}
             selectedStopIds={
-              pending ? [pending.stopId] : []
+              pending && canSave ? [pending.stopId] : []
             }
             pinnedVertexIndices={[]}
             stopDragEnabled={
-              !data.active &&
+              canCorrect &&
               !pending &&
               !mutation.isPending
             }
             lockedStopIds={data.stops
-              .filter((stop) => !stop.canEdit)
+              .filter((stop) => !editableStop(stop))
               .map((stop) => stop.stopId)}
             onStopMove={moveStop}
             onStopPick={() => {}}

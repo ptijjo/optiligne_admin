@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/api/client';
 import { PublicationDashboard } from '@/features/networks/publication-dashboard';
@@ -86,7 +86,7 @@ async function openBuilds() {
     <PublicationDashboard networkId={networkId} networkName="Grand Est" networkCode="rge" />
   </QueryClientProvider>);
   await user.click(screen.getByRole('button', { name: 'Consulter les publications' }));
-  await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+  await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
   await screen.findByText(target.effectiveVersionId);
   return user;
 }
@@ -103,6 +103,11 @@ async function fill(user: Awaited<ReturnType<typeof openBuilds>>, form: HTMLElem
 }
 
 beforeAll(() => server.listen());
+beforeEach(() => {
+  // Existing publication scenarios run with explicitly granted global access.
+  const permissions = { canPublish: true, canManageGrants: true, canManageLegacy: true };
+  server.use(http.get(`${path}/permissions`, () => jsonOk(permissions)));
+});
 afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
 afterAll(() => server.close());
 

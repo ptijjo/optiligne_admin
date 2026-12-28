@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/api/client';
 import { NetworkList } from '@/features/networks/network-list';
@@ -81,10 +81,17 @@ async function openDashboard() {
   const user = userEvent.setup();
   renderDashboard();
   await user.click(screen.getByRole('button', { name: 'Consulter les publications' }));
+  await screen.findByRole('button', { name: 'Actualiser l’état' });
   return user;
 }
 
 beforeAll(() => server.listen());
+beforeEach(() => {
+  // Existing publication scenarios run with explicitly granted global access.
+  const permissions = { canPublish: true, canManageGrants: true, canManageLegacy: true };
+  server.use(http.get(`${path}/permissions`, () => jsonOk(permissions)));
+  server.use(http.get(`${API}/admin/networks/network-casas/publications/permissions`, () => jsonOk(permissions)));
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();
@@ -113,7 +120,7 @@ describe('PublicationDashboard', () => {
     expect(screen.getByText('Version historique globale active')).toBeInTheDocument();
     expect(screen.getByText(/Cela ne signifie pas que ce réseau/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
     expect(await screen.findByText('Jamais publiée')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Historique' }));
     expect(await screen.findByText('Aucune opération de publication enregistrée.')).toBeInTheDocument();
@@ -203,7 +210,7 @@ describe('PublicationDashboard', () => {
       { ...build, active: true, everPublished: true },
     ])));
     const user = await openDashboard();
-    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
     const list = screen.getByRole('region', { name: 'Versions effectives préparées' });
     expect(await within(list).findByText('Jamais publiée')).toBeInTheDocument();
     expect(within(list).getByText('Déjà publiée')).toBeInTheDocument();
@@ -220,7 +227,7 @@ describe('PublicationDashboard', () => {
         : page([build], 0, true);
     }));
     const user = await openDashboard();
-    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
     expect(await screen.findByText('effective-1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Suivant' }));
     expect(await screen.findByText('effective-next')).toBeInTheDocument();
@@ -228,7 +235,7 @@ describe('PublicationDashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Historique' }));
     expect(await screen.findByText('Aucune opération de publication enregistrée.')).toBeInTheDocument();
     expect(screen.getByText('Page 1')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
     expect(await screen.findByText('effective-1')).toBeInTheDocument();
     expect(screen.queryByText('effective-next')).not.toBeInTheDocument();
   });
@@ -274,7 +281,7 @@ describe('PublicationDashboard', () => {
     server.use(http.get(`${path}/sources`, () => page()), http.get(`${path}/builds`, () => page()));
     const user = await openDashboard();
     expect(await screen.findByText('Aucune source GTFS pour ce réseau.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    await user.click(await screen.findByRole('button', { name: 'Versions effectives' }));
     expect(await screen.findByText('Aucune version effective préparée pour ce réseau.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Historique' }));
     expect(await screen.findByText('Aucune opération de publication enregistrée.')).toBeInTheDocument();

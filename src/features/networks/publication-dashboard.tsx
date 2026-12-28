@@ -13,6 +13,8 @@ import { canActivatePublication, PublicationActivationPanel } from '@/features/n
 import { PUBLICATION_LIFECYCLE_KEY } from '@/features/networks/publication-lifecycle';
 import { canRecoverPublication, PublicationRecoveryPanel, type RecoveryOperation } from '@/features/networks/publication-recovery';
 import { PublicationPreflightPanel } from '@/features/networks/publication-preflight';
+import { PublicationPermissionGate } from '@/features/networks/publication-permissions';
+import type { PublicationPermissions } from '@/features/networks/publication-api';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
 
 import {
@@ -367,7 +369,7 @@ const sections = [
   { id: 'history', label: 'Historique', icon: History },
 ] as const;
 
-function DashboardContent({ networkId, networkCode }: { networkId: string; networkCode?: string }) {
+function DashboardContent({ networkId, networkCode, permissions }: { networkId: string; networkCode?: string; permissions: PublicationPermissions }) {
   const [section, setSection] = useState<Section>('sources');
   const [selection, setSelection] = useState<{ operation: 'activate' | RecoveryOperation; build: PublicationBuild; offset: number } | null>(null);
   const state = usePublicationState(networkId);
@@ -396,10 +398,10 @@ function DashboardContent({ networkId, networkCode }: { networkId: string; netwo
       )}
       {section === 'builds' && selection?.operation === 'activate' && (
         <PublicationActivationPanel key={`activate:${selection.build.effectiveVersionId}`}
-          build={selection.build} offset={selection.offset} networkCode={networkCode} currentState={currentState}
+          build={selection.build} offset={selection.offset} networkCode={networkCode} canManageLegacy={permissions.canManageLegacy} currentState={currentState}
           stateFetching={state.isFetching} onClose={() => setSelection(null)} />
       )}
-      {section === 'builds' && selection && selection.operation !== 'activate' && (
+      {section === 'builds' && selection && selection.operation !== 'activate' && (selection.operation !== 'restore' || permissions.canManageLegacy) && (
         <PublicationRecoveryPanel key={`${selection.operation}:${selection.build.effectiveVersionId}`}
           operation={selection.operation} build={selection.build} offset={selection.offset} networkCode={networkCode}
           currentState={currentState} stateFetching={state.isFetching} onClose={() => setSelection(null)} />
@@ -409,11 +411,11 @@ function DashboardContent({ networkId, networkCode }: { networkId: string; netwo
           title="Versions effectives préparées" empty="Aucune version effective préparée pour ce réseau."
           error="Impossible de charger les versions effectives." load={listPublicationBuilds} grid
           renderItem={(build, offset) => <BuildRow key={build.effectiveVersionId} build={build}
-            onActivate={!selection && !lifecycleBusy && canActivatePublication(build, currentState, networkCode)
+            onActivate={!selection && !lifecycleBusy && canActivatePublication(build, currentState, networkCode, permissions.canManageLegacy)
               ? () => setSelection({ operation: 'activate', build, offset }) : undefined}
             onRollback={!selection && !lifecycleBusy && canRecoverPublication('rollback', build, currentState, networkCode)
               ? () => setSelection({ operation: 'rollback', build, offset }) : undefined}
-            onRestore={!selection && !lifecycleBusy && canRecoverPublication('restore', build, currentState, networkCode)
+            onRestore={permissions.canManageLegacy && !selection && !lifecycleBusy && canRecoverPublication('restore', build, currentState, networkCode)
               ? () => setSelection({ operation: 'restore', build, offset }) : undefined} />} />
       )}
       {section === 'history' && (
@@ -450,7 +452,9 @@ export function PublicationDashboard({ networkId, networkName, networkCode }: Da
         </CardHeader>
         {expanded && (
           <CardContent id={contentId}>
-            <DashboardContent key={networkId} networkId={networkId} networkCode={networkCode} />
+            <PublicationPermissionGate key={networkId} networkId={networkId}>
+              {(permissions) => <DashboardContent networkId={networkId} networkCode={networkCode} permissions={permissions} />}
+            </PublicationPermissionGate>
           </CardContent>
         )}
       </Card>

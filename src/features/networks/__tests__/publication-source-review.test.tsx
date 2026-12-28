@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PublicationDashboard } from '@/features/networks/publication-dashboard';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
@@ -63,6 +63,11 @@ async function fill(user: ReturnType<typeof userEvent.setup>, status: 'approved'
 }
 
 beforeAll(() => server.listen());
+beforeEach(() => {
+  // Existing publication scenarios run with explicitly granted global access.
+  const permissions = { canPublish: true, canManageGrants: true, canManageLegacy: true };
+  server.use(http.get(`${path}/permissions`, () => jsonOk(permissions)));
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();

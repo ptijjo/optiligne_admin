@@ -17,6 +17,17 @@ const reasonSchema = z.string().trim().min(1).refine(
   'Le motif doit contenir au maximum 500 caractères et aucun caractère nul.',
 );
 
+export const publicationPermissionsSchema = z.object({
+  canPublish: z.boolean(),
+  canManageGrants: z.boolean(),
+  canManageLegacy: z.boolean(),
+}).refine((value) =>
+  value.canManageGrants === value.canManageLegacy &&
+  (!value.canManageGrants || value.canPublish),
+  'Habilitations de publication incohérentes.',
+);
+export type PublicationPermissions = z.infer<typeof publicationPermissionsSchema>;
+
 export const publicationReviewStatusSchema = z.enum(['unverified', 'approved', 'test']);
 
 const sourceFields = {
@@ -285,6 +296,10 @@ function buildPath(networkId: string, effectiveVersionId: string): string {
 }
 function pageOptions(offset: number, signal?: AbortSignal) {
   return { query: { offset: String(offsetSchema.parse(offset)) }, signal };
+}
+
+export function getPublicationPermissions(networkId: string, signal?: AbortSignal): Promise<PublicationPermissions> {
+  return api.get(`${publicationPath(networkId)}/permissions`, publicationPermissionsSchema, { signal });
 }
 
 export function getPublicationState(networkId: string, signal?: AbortSignal): Promise<PublicationState> {

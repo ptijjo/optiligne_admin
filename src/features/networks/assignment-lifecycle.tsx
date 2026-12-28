@@ -76,6 +76,7 @@ function LifecycleForm({
         !normalizedReason.includes('\0');
 
     const mutation = useMutation({
+        mutationKey: ['networks', snapshot.networkId, 'assignment-write', versionId, snapshot.id, restoring ? 'restore' : 'revoke'],
         mutationFn: (request: AssignmentLifecycleRequest) => {
             if (restoring) {
                 return restoreAssignment(

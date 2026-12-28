@@ -15,11 +15,13 @@ import {
 
 function isDraftRead(key: QueryKey, networkId: string) {
   return key[0] === 'networks' && key[1] === networkId &&
-    (key[2] === 'versions' || key[2] === 'imports');
+    (key[2] === 'versions' || key[2] === 'imports' ||
+      key[2] === 'assignment-options' || key[2] === 'assignment-history' ||
+      key[3] === 'assignments' || key[3] === 'assignment-create-routes');
 }
 
-function isDraftUpload(key: QueryKey | undefined, networkId: string) {
-  return key?.[0] === 'networks' && key[1] === networkId && key[2] === 'import-upload';
+function isDraftMutation(key: QueryKey | undefined, networkId: string) {
+  return key?.[0] === 'networks' && key[1] === networkId && (key[2] === 'import-upload' || key[2] === 'assignment-write');
 }
 
 function permissionDenied(error: unknown) {
@@ -70,7 +72,7 @@ export function NetworkPermissionGate({ networkId, children }: Props) {
     });
     const unsubscribeMutation = queryClient.getMutationCache().subscribe((event) => {
       if (event.type === 'updated' && event.action.type === 'error' &&
-          isDraftUpload(event.mutation.options.mutationKey, networkId) && permissionDenied(event.action.error)) {
+          isDraftMutation(event.mutation.options.mutationKey, networkId) && permissionDenied(event.action.error)) {
         block();
       }
     });

@@ -62,7 +62,7 @@ function renderPanel(active = false) {
 
   return render(
     <QueryClientProvider client={client}>
-      <VersionAssignments
+      <VersionAssignments canEdit={true}
         networkId="network-rge"
         versionId="version-1"
         active={active}

@@ -66,7 +66,7 @@ function renderAssignments(active = false) {
   }
 
   return render(
-    <VersionAssignments active={active}
+    <VersionAssignments canEdit={true} active={active}
       networkId="network-rge"
       versionId="version-1"
     />,
@@ -649,7 +649,7 @@ describe('VersionAssignments', () => {
     });
 
     view.rerender(
-      <VersionAssignments active={false}
+      <VersionAssignments canEdit={true} active={false}
         networkId="network-rge"
         versionId="version-2"
       />,

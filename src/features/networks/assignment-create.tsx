@@ -131,6 +131,7 @@ function AssignmentCreateForm({
     );
 
     const mutation = useMutation({
+        mutationKey: ['networks', networkId, 'assignment-write', versionId, 'create'],
         mutationFn: (request: CreateAssignmentRequest) =>
             createAssignment(networkId, versionId, request),
 

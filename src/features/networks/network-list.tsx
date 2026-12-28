@@ -33,9 +33,11 @@ const numberFormatter = new Intl.NumberFormat('fr-FR');
 function VersionCard({
   version,
   networkId,
+  canEdit,
 }: {
   version: NetworkVersion;
   networkId: string;
+  canEdit: boolean;
 }) {
   const [panel, setPanel] = useState<
   'catalog' | 'reconciliation' | 'assignments' | null
@@ -143,6 +145,7 @@ function VersionCard({
 {panel === 'assignments' && (
   <div className="px-4 sm:px-6">
     <VersionAssignments
+      canEdit={canEdit}
       networkId={networkId}
       versionId={version.id}
       active={version.active}
@@ -317,6 +320,7 @@ function NetworkDrafts({ network, canEdit }: { network: Network; canEdit: boolea
           <VersionCard
             key={version.id}
             version={version}
+            canEdit={canEdit}
             networkId={network.id}
           />
         ))}

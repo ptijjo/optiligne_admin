@@ -22,6 +22,7 @@ type Props = {
   networkId: string;
   versionId: string;
   active: boolean;
+  canEdit?: boolean;
 };
 
 function AssignmentCard({
@@ -125,6 +126,7 @@ function AssignmentList({
   networkId,
   versionId,
   active,
+  canEdit = false,
 }: Props) {
   const [offset, setOffset] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
@@ -133,7 +135,7 @@ function AssignmentList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
 
-  const editing = !active && editingId !== null;
+  const editing = canEdit && !active && editingId !== null;
 
   const assignments = useQuery({
     queryKey: [
@@ -160,7 +162,7 @@ function AssignmentList({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {!active && !showCreate && !editing && (
+          {canEdit && !active && !showCreate && !editing && (
             <Button
               type="button"
               size="sm"
@@ -223,7 +225,7 @@ function AssignmentList({
           </Alert>
         )}
 
-      {!active && showCreate && (
+      {canEdit && !active && showCreate && (
         <AssignmentCreate
           networkId={networkId}
           versionId={versionId}
@@ -268,7 +270,7 @@ function AssignmentList({
                 key={assignment.id}
                 assignment={assignment}
               >
-                {!active && editingId === assignment.id ? (
+                {canEdit && !active && editingId === assignment.id ? (
                   <AssignmentLifecycle
                     assignment={assignment}
                     versionId={versionId}
@@ -301,7 +303,7 @@ function AssignmentList({
                           : 'Historique'}
                       </Button>
 
-                      {!active &&
+                      {canEdit && !active &&
                         (assignment.revokedAt == null ||
                           assignment.routePresent) && (
                       <Button
@@ -409,7 +411,7 @@ function AssignmentList({
 export function VersionAssignments(props: Props) {
   return (
     <AssignmentList
-      key={`${props.networkId}:${props.versionId}:${props.active}`}
+      key={`${props.networkId}:${props.versionId}:${props.active}:${props.canEdit ?? false}`}
       {...props}
     />
   );

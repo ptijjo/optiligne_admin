@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PublicationSourceReview } from '@/features/networks/publication-source-review';
 
 import {
   getPublicationState,
@@ -159,6 +160,8 @@ const sourceStatus = {
 
 function SourceRow({ source }: { source: PublicationSource }) {
   const status = sourceStatus[source.reviewStatus];
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
 
   return (
     <li className="min-w-0 space-y-3 rounded-lg border p-4">
@@ -185,6 +188,25 @@ function SourceRow({ source }: { source: PublicationSource }) {
           </p>
           <p className="whitespace-pre-wrap break-words text-sm">{source.reviewReason}</p>
         </div>
+      )}
+      {reviewed && <p role="status" className="text-sm font-medium text-primary">Classification enregistrée.</p>}
+      {source.reviewStatus === 'unverified' && !reviewOpen && !reviewed && (
+        <div className="flex justify-end border-t pt-3">
+          <Button type="button" size="sm" variant="outline" onClick={() => setReviewOpen(true)}>
+            Classifier la source
+          </Button>
+        </div>
+      )}
+      {reviewOpen && (
+        <PublicationSourceReview
+          key={`${source.networkId}:${source.versionId}`}
+          source={source}
+          onCancel={() => setReviewOpen(false)}
+          onReviewed={() => {
+            setReviewed(true);
+            setReviewOpen(false);
+          }}
+        />
       )}
     </li>
   );
@@ -372,7 +394,7 @@ export function PublicationDashboard({ networkId, networkName }: DashboardProps)
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 <Database className="size-5 shrink-0 text-primary" /> Publications GTFS
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">{networkName} · Lecture seule</p>
+              <p className="mt-1 text-xs text-muted-foreground">{networkName} · Publications en lecture seule</p>
             </div>
             <Button type="button" variant="outline" size="sm" aria-expanded={expanded}
               aria-controls={contentId} onClick={() => setExpanded((current) => !current)}>

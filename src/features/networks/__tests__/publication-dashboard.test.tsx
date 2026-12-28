@@ -93,7 +93,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe('PublicationDashboard', () => {
-  it('charge les publications seulement à l’ouverture et reste en lecture seule', async () => {
+  it('charge les publications seulement à l’ouverture et ne modifie pas une source vérifiée', async () => {
     const readState = vi.fn(() => jsonOk(unpublished));
     const readSources = vi.fn(() => page([source]));
     const post = vi.spyOn(api, 'post');
@@ -107,6 +107,7 @@ describe('PublicationDashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Consulter les publications' }));
     expect(await screen.findByText('Source 20261201')).toBeInTheDocument();
     expect(await screen.findByText('Non publié')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Classifier la source' })).not.toBeInTheDocument();
     expect(readState).toHaveBeenCalledTimes(1);
     expect(readSources).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Version historique globale active')).toBeInTheDocument();

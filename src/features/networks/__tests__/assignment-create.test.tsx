@@ -12,6 +12,7 @@ import {
 } from '../assignment-api';
 
 import { AssignmentCreate } from '../assignment-create';
+import { expectOfflineRefusal } from './network-offline-test-utils';
 
 vi.mock('@/api/client', () => ({
     api: {
@@ -85,7 +86,7 @@ function renderForm(active = false) {
         </QueryClientProvider>,
     );
 
-    return { onCancel, onCreated };
+    return { onCancel, onCreated, client };
 }
 
 async function selectValues() {
@@ -177,6 +178,18 @@ describe('AssignmentCreate', () => {
         await waitFor(() => {
             expect(onCreated).toHaveBeenCalledTimes(1);
         });
+    });
+
+    it('refuse la création hors ligne sans la rejouer à la reconnexion', async () => {
+        const { client, onCreated } = renderForm();
+        await selectValues();
+
+        await expectOfflineRefusal(
+            client,
+            screen.getByRole('button', { name: 'Créer l’affectation' }),
+            () => expect(createAssignment).not.toHaveBeenCalled(),
+        );
+        expect(onCreated).not.toHaveBeenCalled();
     });
 
     it('signale une affectation déjà existante', async () => {

@@ -15,7 +15,6 @@ import {
     cleanup,
     render,
     screen,
-    waitFor,
 } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
@@ -243,16 +242,22 @@ describe('Habilitations réseau — affectations', () => {
         await openAssignments(user);
         await user.click(screen.getByRole('button', { name: 'Révoquer' }));
         await user.type(screen.getByLabelText('Motif'), 'Motif confidentiel');
+        await user.click(screen.getByLabelText('Je confirme cette opération.'));
+        expect(screen.getByRole('button', { name: 'Confirmer la révocation' })).toBeEnabled();
         setRights(publisherRights);
         await user.click(screen.getByRole('button', { name: 'Actualiser les droits du réseau' }));
         await screen.findByText('Consultation uniquement');
+        if (!screen.queryByText('57R004')) await openAssignments(user);
+        noCommands();
         expect(screen.queryByLabelText('Motif')).not.toBeInTheDocument();
         setRights(editorRights);
         await user.click(screen.getByRole('button', { name: 'Actualiser les droits du réseau' }));
         await screen.findByText('Édition autorisée');
         if (!screen.queryByText('57R004')) await openAssignments(user);
         await user.click(await screen.findByRole('button', { name: 'Révoquer' }));
-        expect(screen.queryByRole('button', { name: /^Affectations$/ })).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Motif')).toHaveValue('');
+        expect(screen.getByLabelText('Je confirme cette opération.')).not.toBeChecked();
+        expect(screen.getByRole('button', { name: 'Confirmer la révocation' })).toBeDisabled();
         expect(revoke).not.toHaveBeenCalled();
     });
 

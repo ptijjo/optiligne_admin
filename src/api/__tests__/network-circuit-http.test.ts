@@ -58,6 +58,41 @@ describe('Transport API — absence de rejeu des corrections réseau', () => {
     }
   });
 
+  it.each(['JSON', 'multipart'] as const)('ne rejoue pas un POST %s après un 401', async (kind) => {
+    const path = kind === 'multipart'
+      ? '/admin/networks/network-casas/imports'
+      : '/admin/networks/network-casas/versions/version-1/assignments';
+    const body = kind === 'multipart'
+      ? new FormData()
+      : { routeId: 'R1', operatorId: 'operator-1', depotId: 'depot-1' };
+    if (body instanceof FormData) {
+      body.append('file', new File(['archive'], 'casas.zip', { type: 'application/zip' }));
+    }
+
+    let postCount = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/refresh') {
+        return Response.json({ data: { accessToken: 'fresh-token' } });
+      }
+      if (url === origin + path && init?.method === 'POST') {
+        postCount += 1;
+        if (postCount === 1) {
+          expect(new Headers(init.headers).get('authorization')).toBe('Bearer expired-token');
+          return Response.json({ error: { code: 'unauthorized', message: 'Token expiré' } }, { status: 401 });
+        }
+        // A replay could create a second server operation.
+        return Response.json({ data: { id: 'created-1' } });
+      }
+      throw new Error('Requête inattendue : ' + url);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.post(path, body, z.object({ id: z.string() })))
+      .rejects.toMatchObject({ status: 401, code: 'unauthorized' });
+    expect(postCount).toBe(1);
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh')).toHaveLength(1);
+  });
+
   it('conserve le rafraîchissement et le rejeu unique des lectures GET', async () => {
     let getCount = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

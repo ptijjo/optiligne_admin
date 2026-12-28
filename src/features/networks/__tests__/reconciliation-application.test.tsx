@@ -14,6 +14,7 @@ import {
   } from '@testing-library/react';
 
   import userEvent from '@testing-library/user-event';
+  import { expectOfflineRefusal } from './network-offline-test-utils';
 
   import {
     QueryClient,
@@ -128,7 +129,7 @@ import {
       },
     });
 
-    return render(
+    render(
       <QueryClientProvider client={client}>
         <ReconciliationApplication
           report={run}
@@ -136,6 +137,7 @@ import {
         />
       </QueryClientProvider>,
     );
+    return client;
   }
 
   function mockCompleteReport() {
@@ -381,6 +383,45 @@ import {
       expect(
         await screen.findByText('Réconciliation appliquée.'),
       ).toBeInTheDocument();
+    });
+
+    it('refuse une préparation hors ligne sans la rejouer à la reconnexion', async () => {
+      mockCompleteReport();
+      const client = renderApplication();
+
+      await expectOfflineRefusal(
+        client,
+        screen.getByRole('button', { name: 'Préparer l’application' }),
+        () => {
+          expect(getMock).not.toHaveBeenCalled();
+          expect(postMock).not.toHaveBeenCalled();
+        },
+      );
+      expect(screen.queryByRole('button', { name: 'Confirmer l’application' })).not.toBeInTheDocument();
+    });
+
+    it('refuse une application confirmée hors ligne sans la rejouer à la reconnexion', async () => {
+      mockCompleteReport();
+      postMock.mockResolvedValue({
+        runId: 'report-1',
+        networkId: 'network-casas',
+        requestedBy: 'admin-1',
+        appliedAt: '2026-12-27T16:00:00Z',
+      });
+      const client = renderApplication();
+      await userEvent.click(screen.getByRole('button', { name: 'Préparer l’application' }));
+      await screen.findByText('VALMONT Gare SNCF 1');
+      await userEvent.click(screen.getByRole('checkbox', {
+        name: 'J’ai vérifié les corrections à appliquer.',
+      }));
+
+      await expectOfflineRefusal(
+        client,
+        screen.getByRole('button', { name: 'Confirmer l’application' }),
+        () => expect(postMock).not.toHaveBeenCalled(),
+      );
+      expect(getMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Réconciliation appliquée.')).not.toBeInTheDocument();
     });
 
     it('interdit l’application d’un rapport non résolu', () => {

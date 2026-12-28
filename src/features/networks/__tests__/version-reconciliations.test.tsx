@@ -13,6 +13,7 @@ import {
   } from '@testing-library/react';
 
   import userEvent from '@testing-library/user-event';
+  import { expectOfflineRefusal } from './network-offline-test-utils';
 
   import {
     QueryClient,
@@ -80,7 +81,7 @@ import {
       },
     });
 
-    return render(
+    render(
       <QueryClientProvider client={client}>
         <VersionReconciliations
           canEdit={true}
@@ -90,6 +91,7 @@ import {
         />
       </QueryClientProvider>,
     );
+    return client;
   }
 
   describe('VersionReconciliations', () => {
@@ -194,6 +196,27 @@ import {
           timeoutMs: 120_000,
         },
       );
+    });
+
+    it('refuse une génération hors ligne sans la rejouer à la reconnexion', async () => {
+      getMock.mockResolvedValue({ items: [], offset: 0, hasMore: false });
+      postMock.mockResolvedValue({
+        id: report.id,
+        networkId: report.networkId,
+        targetVersionId: report.targetVersionId,
+        requestedBy: report.requestedBy,
+        createdAt: report.createdAt,
+      });
+
+      const client = renderReports();
+      await screen.findByText('Aucun rapport de réconciliation.');
+
+      await expectOfflineRefusal(
+        client,
+        screen.getByRole('button', { name: 'Générer un rapport' }),
+        () => expect(postMock).not.toHaveBeenCalled(),
+      );
+      expect(screen.queryByText('Rapport généré.')).not.toBeInTheDocument();
     });
 
     it('interdit la génération sur une version active', async () => {

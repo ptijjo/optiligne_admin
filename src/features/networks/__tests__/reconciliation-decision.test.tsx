@@ -14,6 +14,7 @@ import {
   } from '@testing-library/react';
 
   import userEvent from '@testing-library/user-event';
+  import { expectOfflineRefusal } from './network-offline-test-utils';
 
   import {
     QueryClient,
@@ -90,7 +91,7 @@ import {
       },
     });
 
-    return render(
+    render(
       <QueryClientProvider client={client}>
         <ReconciliationDecision
           networkId="network-casas"
@@ -101,6 +102,7 @@ import {
         />
       </QueryClientProvider>,
     );
+    return client;
   }
 
   describe('ReconciliationDecision', () => {
@@ -149,6 +151,19 @@ import {
       expect(
         await screen.findByText('Décision enregistrée.'),
       ).toBeInTheDocument();
+    });
+
+    it('refuse une décision hors ligne sans la rejouer à la reconnexion', async () => {
+      postMock.mockResolvedValue({ id: 'decision-1', revision: 1 });
+      const client = renderDecision();
+      await userEvent.selectOptions(screen.getByLabelText('Décision'), 'keep_manual');
+
+      await expectOfflineRefusal(
+        client,
+        screen.getByRole('button', { name: 'Enregistrer la décision' }),
+        () => expect(postMock).not.toHaveBeenCalled(),
+      );
+      expect(screen.queryByText('Décision enregistrée.')).not.toBeInTheDocument();
     });
 
     it('permet d’accepter la nouvelle position officielle', async () => {

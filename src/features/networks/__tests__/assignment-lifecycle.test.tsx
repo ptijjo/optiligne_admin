@@ -11,6 +11,7 @@ import {
 } from '../assignment-api';
 
 import { AssignmentLifecycle } from '../assignment-lifecycle';
+import { expectOfflineRefusal } from './network-offline-test-utils';
 
 vi.mock('../assignment-api', async (importOriginal) => {
     const original =
@@ -77,7 +78,7 @@ function renderLifecycle(
         </QueryClientProvider>,
     );
 
-    return { onCancel, onUpdated };
+    return { onCancel, onUpdated, client };
 }
 
 function enterReason(reason = 'Changement de dépôt') {
@@ -202,6 +203,24 @@ describe('AssignmentLifecycle', () => {
         await waitFor(() => {
             expect(onUpdated).toHaveBeenCalledTimes(1);
         });
+    });
+
+    it.each([
+        { item: assignment, label: 'révocation' },
+        { item: revoked, label: 'restauration' },
+    ])('refuse la $label hors ligne sans rejeu à la reconnexion', async ({ item, label }) => {
+        const { client, onUpdated } = renderLifecycle(item);
+        enterReason();
+
+        await expectOfflineRefusal(
+            client,
+            screen.getByRole('button', { name: `Confirmer la ${label}` }),
+            () => {
+                expect(revokeAssignment).not.toHaveBeenCalled();
+                expect(restoreAssignment).not.toHaveBeenCalled();
+            },
+        );
+        expect(onUpdated).not.toHaveBeenCalled();
     });
 
     it('permet de révoquer une ligne disparue', async () => {

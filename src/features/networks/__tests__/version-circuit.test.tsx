@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-query';
 
 import { VersionCircuit } from '@/features/networks/version-circuit';
+import { expectOfflineRefusal } from './network-offline-test-utils';
 
 const { getMock, patchMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
@@ -132,7 +133,7 @@ function renderCircuit() {
     },
   });
 
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <VersionCircuit
         canEdit={true}
@@ -143,6 +144,7 @@ function renderCircuit() {
       />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 describe('VersionCircuit', () => {
@@ -273,6 +275,23 @@ describe('VersionCircuit', () => {
     expect(
       screen.getByTestId('stop-position'),
     ).toHaveTextContent('49.1, 6.1');
+  });
+
+  it('refuse une correction hors ligne sans la rejouer à la reconnexion', async () => {
+    getMock.mockResolvedValue(makeCircuit());
+    patchMock.mockResolvedValue({ revision: 1 });
+    const client = renderCircuit();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Déplacer arrêt' }));
+    expect(screen.getByText('Nouvelle position à enregistrer.')).toBeInTheDocument();
+
+    await expectOfflineRefusal(
+      client,
+      screen.getByRole('button', { name: 'Enregistrer la correction' }),
+      () => expect(patchMock).not.toHaveBeenCalled(),
+    );
+    expect(screen.queryByText('Correction enregistrée.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('stop-position')).toHaveTextContent('49, 6');
   });
 
   it('interdit le déplacement sur une version active', async () => {

@@ -254,6 +254,55 @@ describe('Habilitations réseau — réconciliations', () => {
         if (!screen.queryByText('VALMONT Gare SNCF 1')) await openDetails(user);
         expect(screen.getByLabelText('Décision')).toHaveValue('');
     });
+    it('exige une nouvelle préparation et confirmation après restauration des droits', async () => {
+        const resolved = { ...report, unresolved: 0 };
+        const { details, setRights } = setupReports(editorRights, resolved);
+        const decision: reconciliationApi.ReconciliationItem = {
+            ...item,
+            decision: {
+                id: 'decision-1', revision: 2, action: 'keep_manual',
+                selectedValue: item.desired, requestedBy: 'admin-1',
+            },
+        };
+        details.mockResolvedValue({ run: resolved, items: [decision], offset: 0, hasMore: false });
+        const apply = vi.spyOn(reconciliationApi, 'applyReconciliationRun').mockResolvedValue({
+            runId: resolved.id, networkId: resolved.networkId, requestedBy: 'admin-1',
+            appliedAt: '2026-12-27T16:00:00Z',
+        });
+
+        const user = userEvent.setup();
+        renderNetworkList();
+        await openReports(user);
+        await user.click(screen.getByRole('button', { name: 'Préparer l’application' }));
+        await screen.findByText('1 décision(s) manuelle(s) à appliquer');
+        await user.click(screen.getByRole('checkbox', { name: 'J’ai vérifié les corrections à appliquer.' }));
+        expect(screen.getByRole('button', { name: 'Confirmer l’application' })).toBeEnabled();
+
+        setRights(publisherRights);
+        await user.click(screen.getByRole('button', { name: 'Actualiser les droits du réseau' }));
+        await screen.findByText('Consultation uniquement');
+        if (!screen.queryByText('Corrections conservées')) await openReports(user);
+        noCommands();
+        expect(screen.queryByRole('button', { name: 'Confirmer l’application' })).not.toBeInTheDocument();
+        expect(screen.queryByText('1 décision(s) manuelle(s) à appliquer')).not.toBeInTheDocument();
+
+        setRights(editorRights);
+        await user.click(screen.getByRole('button', { name: 'Actualiser les droits du réseau' }));
+        await screen.findByText('Édition autorisée');
+        if (!screen.queryByText('Corrections conservées')) await openReports(user);
+
+        const prepare = await screen.findByRole('button', { name: 'Préparer l’application' });
+        expect(screen.queryByRole('button', { name: 'Confirmer l’application' })).not.toBeInTheDocument();
+        expect(details).toHaveBeenCalledTimes(1);
+
+        await user.click(prepare);
+        await screen.findByText('1 décision(s) manuelle(s) à appliquer');
+        expect(details).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('checkbox', { name: 'J’ai vérifié les corrections à appliquer.' })).not.toBeChecked();
+        expect(screen.getByRole('button', { name: 'Confirmer l’application' })).toBeDisabled();
+        expect(apply).not.toHaveBeenCalled();
+    });
+
     it.each([401, 403])('bloque une génération refusée (%s) sans rejeu', async (status) => {
         const { create } = setupReports();
         create.mockRejectedValue(new ApiError(status, 'network_forbidden', 'Accès refusé'));

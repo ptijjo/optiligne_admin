@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { api } from '@/api/client';
 import { PublicationDashboard } from '@/features/networks/publication-dashboard';
-import type { PublicationPreflight, PublicationSource } from '@/features/networks/publication-api';
+import type { PublicationBuildReceipt, PublicationPreflight, PublicationSource } from '@/features/networks/publication-api';
 import { API, http, jsonError, jsonOk } from '@/test/msw/http';
 import { server } from '@/test/msw/server';
 
@@ -20,6 +20,14 @@ const source: PublicationSource = {
   reviewedBy: 'admin-1', reviewReason: 'Source vérifiée', reviewedAt: timestamp,
 };
 const preflightPath = `${path}/sources/${source.versionId}/preflight`;
+const buildPath = `${path}/sources/${source.versionId}/build`;
+const receipt: PublicationBuildReceipt = {
+  effectiveVersionId: 'effective-1', networkId, sourceVersionId: source.versionId,
+  fingerprint, requestedBy: 'admin-1', createdAt: timestamp,
+};
+const prepareLabel = 'Préparer la version effective';
+const confirmLabel = 'Confirmer la préparation';
+const consentLabel = 'Je confirme la préparation de cette version.';
 const report: PublicationPreflight = {
   source: { ...source, kind: 'official', active: false },
   stats: {
@@ -106,7 +114,7 @@ describe('F2.7.4 — contrôle opérationnel avant publication', () => {
     expect(within(distance).getByText(/\b150\s*m/)).toBeInTheDocument();
     expect(within(panel).getByText(fingerprint)).toBeInTheDocument();
     expect(within(panel).getByText('Avertissements')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Construire|Activer|Publier|Restaurer|Préparer la/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Activer|Publier|Restaurer/ })).not.toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -203,5 +211,183 @@ describe('F2.7.4 — contrôle opérationnel avant publication', () => {
     expect(within(panel).getByText(/source.*test/i)).toBeInTheDocument();
     expect(within(panel).queryByText(fingerprint)).not.toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('F2.7.5 — préparation explicite de la version effective', () => {
+  async function readyPanel(user: Awaited<ReturnType<typeof openDashboard>>) {
+    const panel = await openPreflight(user);
+    expect(await within(panel).findByText('Prête pour la préparation')).toBeInTheDocument();
+    return panel;
+  }
+
+  async function openConfirmation(user: Awaited<ReturnType<typeof openDashboard>>, panel: HTMLElement) {
+    await user.click(within(panel).getByRole('button', { name: prepareLabel }));
+    return within(panel).getByRole('form', { name: 'Confirmation de préparation' });
+  }
+
+  async function confirm(user: Awaited<ReturnType<typeof openDashboard>>, form: HTMLElement) {
+    await user.click(within(form).getByRole('checkbox', { name: consentLabel }));
+    await user.click(within(form).getByRole('button', { name: confirmLabel }));
+  }
+
+  it('requiert une confirmation explicite, transmet seulement l’empreinte et affiche un reçu sans prétendre activer la version', async () => {
+    installRoutes();
+    const build = vi.fn(async ({ request }: { request: Request }) => {
+      expect(await request.json()).toEqual({ expectedFingerprint: fingerprint });
+      return jsonOk(receipt);
+    });
+    const post = vi.spyOn(api, 'post');
+    server.use(http.get(preflightPath, () => jsonOk(report)), http.post(buildPath, build));
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    expect(post).not.toHaveBeenCalled();
+    const form = await openConfirmation(user, panel);
+    expect(within(form).getByText(fingerprint)).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: confirmLabel })).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+    await confirm(user, form);
+    expect(await within(panel).findByText('Version effective préparée')).toBeInTheDocument();
+    expect(within(panel).getByText(receipt.effectiveVersionId)).toBeInTheDocument();
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Activer|Publier|Restaurer/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Non publié')).toBeInTheDocument();
+  });
+
+  it('annule une confirmation sans POST et ne conserve pas le consentement', async () => {
+    installRoutes();
+    server.use(http.get(preflightPath, () => jsonOk(report)));
+    const post = vi.spyOn(api, 'post');
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    const form = await openConfirmation(user, panel);
+    await user.click(within(form).getByRole('checkbox', { name: consentLabel }));
+    await user.click(within(form).getByRole('button', { name: 'Annuler la préparation' }));
+    expect(within(panel).queryByRole('form', { name: 'Confirmation de préparation' })).not.toBeInTheDocument();
+    const reopened = await openConfirmation(user, panel);
+    expect(within(reopened).getByRole('checkbox', { name: consentLabel })).not.toBeChecked();
+    expect(within(reopened).getByRole('button', { name: confirmLabel })).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('ne propose pas la préparation si le contrôle est bloqué', async () => {
+    installRoutes();
+    server.use(http.get(preflightPath, () => jsonOk({ ...report,
+      stats: { ...report.stats, missingStops: 1 }, blockers: [{ code: 'missing_stops', count: 1 }],
+      operationalChecksPassed: false, readyForPreparation: false, preparationFingerprint: undefined,
+    })));
+    const post = vi.spyOn(api, 'post');
+    const panel = await openPreflight(await openDashboard());
+    expect(await within(panel).findByText('Préparation bloquée')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: prepareLabel })).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('invalide la confirmation dès qu’un nouveau contrôle est lancé', async () => {
+    installRoutes();
+    server.use(http.get(preflightPath, () => jsonOk(report)));
+    const post = vi.spyOn(api, 'post');
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    const form = await openConfirmation(user, panel);
+    await user.click(within(form).getByRole('checkbox', { name: consentLabel }));
+    const nextFingerprint = 'b'.repeat(64);
+    server.use(http.get(preflightPath, () => jsonOk({ ...report, preparationFingerprint: nextFingerprint })));
+    await user.click(within(panel).getByRole('button', { name: 'Relancer le contrôle' }));
+    expect(await within(panel).findByText(nextFingerprint)).toBeInTheDocument();
+    expect(within(panel).queryByText(fingerprint)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('form', { name: 'Confirmation de préparation' })).not.toBeInTheDocument();
+    const newForm = await openConfirmation(user, panel);
+    expect(within(newForm).getByText(nextFingerprint)).toBeInTheDocument();
+    expect(within(newForm).getByRole('button', { name: confirmLabel })).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('empêche une deuxième soumission pendant la préparation', async () => {
+    installRoutes();
+    let complete!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { complete = resolve; });
+    const build = vi.fn(() => pending);
+    server.use(http.get(preflightPath, () => jsonOk(report)), http.post(buildPath, build));
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    const form = await openConfirmation(user, panel);
+    try {
+      await user.click(within(form).getByRole('checkbox', { name: consentLabel }));
+      const button = within(form).getByRole('button', { name: confirmLabel });
+      await user.dblClick(button);
+      await waitFor(() => expect(build).toHaveBeenCalledTimes(1));
+      expect(within(panel).getByRole('button', { name: 'Relancer le contrôle' })).toBeDisabled();
+      expect(within(panel).getByRole('button', { name: 'Fermer le contrôle' })).toBeDisabled();
+    } finally {
+      complete(jsonOk(receipt));
+    }
+    expect(await within(panel).findByText('Version effective préparée')).toBeInTheDocument();
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [409, 'preparation_stale'],
+    [409, 'preparation_blocked'],
+    [504, 'publication_timeout'],
+  ] as const)('impose un contrôle manuel après l’erreur %i %s, sans réessayer automatiquement', async (status, code) => {
+    installRoutes();
+    const read = vi.fn(() => jsonOk(report));
+    const build = vi.fn(() => jsonError(status, code, 'La préparation doit être vérifiée.'));
+    server.use(http.get(preflightPath, read), http.post(buildPath, build));
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    await confirm(user, await openConfirmation(user, panel));
+    expect(await within(panel).findByText(/Impossible de confirmer la préparation/i)).toBeInTheDocument();
+    expect(within(panel).queryByText(fingerprint)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: prepareLabel })).not.toBeInTheDocument();
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    const nextFingerprint = 'b'.repeat(64);
+    server.use(http.get(preflightPath, () => jsonOk({ ...report, preparationFingerprint: nextFingerprint })));
+    await user.click(within(panel).getByRole('button', { name: 'Relancer le contrôle' }));
+    expect(await within(panel).findByText(nextFingerprint)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: prepareLabel })).toBeEnabled();
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['réseau', { networkId: 'unexpected-network' }],
+    ['source', { sourceVersionId: 'unexpected-source' }],
+    ['empreinte', { fingerprint: 'b'.repeat(64) }],
+    ['version', { effectiveVersionId: source.versionId }],
+  ])('refuse un reçu dont la référence %s est incohérente', async (_label, fields) => {
+    installRoutes();
+    server.use(http.get(preflightPath, () => jsonOk(report)),
+      http.post(buildPath, () => jsonOk({ ...receipt, ...fields })));
+    const user = await openDashboard();
+    const panel = await readyPanel(user);
+    await confirm(user, await openConfirmation(user, panel));
+    expect(await within(panel).findByText(/Impossible de confirmer la préparation/i)).toBeInTheDocument();
+    expect(within(panel).queryByText('Version effective préparée')).not.toBeInTheDocument();
+    expect(within(panel).queryByText(fingerprint)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: prepareLabel })).not.toBeInTheDocument();
+  });
+
+  it('retrouve la version préparée dans la liste et affiche son véritable statut, même si le reçu correspond à une version déjà publiée', async () => {
+    installRoutes();
+    let built = false;
+    server.use(http.get(preflightPath, () => jsonOk(report)),
+      http.post(buildPath, () => { built = true; return jsonOk(receipt); }),
+      http.get(`${path}/builds`, () => jsonOk({ items: built ? [{ ...receipt, active: false, everPublished: true }] : [], offset: 0, hasMore: false })));
+    const user = await openDashboard();
+    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    expect(await screen.findByText('Aucune version effective préparée pour ce réseau.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sources GTFS' }));
+    await screen.findByText('Source 20261201');
+    const panel = await readyPanel(user);
+    await confirm(user, await openConfirmation(user, panel));
+    expect(await within(panel).findByText('Version effective préparée')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Versions effectives' }));
+    expect(await screen.findByText(receipt.effectiveVersionId)).toBeInTheDocument();
+    expect(screen.getByText('Déjà publiée')).toBeInTheDocument();
+    expect(screen.queryByText('Jamais publiée')).not.toBeInTheDocument();
   });
 });

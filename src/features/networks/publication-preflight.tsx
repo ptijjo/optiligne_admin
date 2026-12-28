@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { ApiError } from '@/api/errors';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,6 +13,11 @@ import {
   type PublicationPreflight,
   type PublicationSource,
 } from '@/features/networks/publication-api';
+import {
+  PublicationPreparationConfirmation,
+  PublicationPreparationReceipt,
+  usePublicationPreparation,
+} from '@/features/networks/publication-preparation';
 
 type Props = { source: PublicationSource; onClose: () => void };
 type Metric = { label: string; value: number | string };
@@ -200,6 +205,8 @@ function PreflightResult({ report }: { report: PublicationPreflight }) {
 }
 
 export function PublicationPreflightPanel({ source, onClose }: Props) {
+  const [confirmation, setConfirmation] = useState<{ fingerprint: string; updatedAt: number } | null>(null);
+  const preparation = usePublicationPreparation(source);
   const control = useQuery({
     queryKey: ['networks', source.networkId, 'publications', 'preflight', source.versionId, source.checksum, source.reviewStatus],
     queryFn: async ({ signal }) => {
@@ -212,7 +219,8 @@ export function PublicationPreflightPanel({ source, onClose }: Props) {
     },
     retry: false,
     gcTime: 0,
-    staleTime: 0,
+    // The operator explicitly refreshes this snapshot; invalidation still marks it stale.
+    staleTime: Infinity,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -220,16 +228,34 @@ export function PublicationPreflightPanel({ source, onClose }: Props) {
   });
   // Previously cached data and fingerprints must never be shown during a new check or after failure.
   const busy = control.isPending || control.fetchStatus !== 'idle';
-  const result = !busy && control.isSuccess ? control.data : undefined;
+  const result = !busy && control.isSuccess && !control.isStale && !preparation.mutation.isError && !preparation.mutation.isSuccess
+    ? control.data : undefined;
+  const fingerprint = result?.readyForPreparation ? result.preparationFingerprint : undefined;
+  const canPrepare = fingerprint !== undefined && !preparation.busy;
+  // Confirmation is valid only for the specific, successful inspection the operator saw.
+  const showConfirmation = fingerprint !== undefined && confirmation !== null && confirmation.fingerprint === fingerprint &&
+    confirmation.updatedAt === control.dataUpdatedAt;
+
+  function reload() {
+    if (preparation.busy) return;
+    setConfirmation(null);
+    preparation.mutation.reset();
+    void control.refetch();
+  }
+
+  function confirm() {
+    if (!canPrepare || !showConfirmation || fingerprint === undefined) return;
+    preparation.prepare(fingerprint);
+  }
 
   return (
-    <section aria-label="Contrôle opérationnel" className="min-w-0 space-y-4 rounded-lg border bg-background p-3" aria-busy={busy}>
+    <section aria-label="Contrôle opérationnel" className="min-w-0 space-y-4 rounded-lg border bg-background p-3" aria-busy={busy || preparation.busy}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="font-semibold">Contrôle opérationnel</h4>
-          <p className="mt-1 break-all text-xs text-muted-foreground">{source.versionId} · Lecture seule</p>
+          <p className="mt-1 break-all text-xs text-muted-foreground">{source.versionId} · Contrôle et préparation</p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={onClose}>Fermer le contrôle</Button>
+        <Button type="button" size="sm" variant="outline" disabled={preparation.busy} onClick={onClose}>Fermer le contrôle</Button>
       </div>
       <p className="text-xs text-muted-foreground">Le contrôle n’effectue aucune construction ni activation de version GTFS.</p>
       {busy && <p role="status" className="text-sm text-muted-foreground">Contrôle opérationnel en cours…</p>}
@@ -241,11 +267,42 @@ export function PublicationPreflightPanel({ source, onClose }: Props) {
           </AlertDescription>
         </Alert>
       )}
+      {!busy && control.isSuccess && control.isStale && !preparation.mutation.isError && !preparation.mutation.isSuccess && (
+        <p role="status" className="text-sm text-muted-foreground">Ce contrôle doit être relancé avant une nouvelle préparation.</p>
+      )}
       {result && <PreflightResult report={result} />}
-      <div className="flex justify-end">
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void control.refetch()}>
+      {preparation.busy && <p role="status" className="text-sm text-muted-foreground">Préparation en cours sur ce réseau…</p>}
+      {preparation.mutation.isError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            Impossible de confirmer la préparation.
+            {preparation.mutation.error instanceof ApiError ? ` ${preparation.mutation.error.message}` : ' Le reçu ne correspond pas à la demande.'}
+            {' '}Vérifiez les versions effectives puis relancez le contrôle avant toute nouvelle préparation.
+          </AlertDescription>
+        </Alert>
+      )}
+      {preparation.mutation.isSuccess && <PublicationPreparationReceipt receipt={preparation.mutation.data} />}
+      {showConfirmation && result && fingerprint !== undefined && (
+        <PublicationPreparationConfirmation
+          key={`${fingerprint}:${control.dataUpdatedAt}`}
+          source={source}
+          fingerprint={fingerprint}
+          warningCount={result.warnings.length}
+          busy={preparation.busy}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={confirm}
+        />
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={busy || preparation.busy} onClick={reload}>
           <RefreshCw className="size-3" /> Relancer le contrôle
         </Button>
+        {fingerprint !== undefined && !showConfirmation && (
+          <Button type="button" size="sm" disabled={!canPrepare}
+            onClick={() => setConfirmation({ fingerprint, updatedAt: control.dataUpdatedAt })}>
+            Préparer la version effective
+          </Button>
+        )}
       </div>
     </section>
   );

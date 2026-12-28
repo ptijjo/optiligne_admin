@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PublicationPreflightPanel } from '@/features/networks/publication-preflight';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
 
 import {
@@ -162,9 +163,10 @@ function SourceRow({ source }: { source: PublicationSource }) {
   const status = sourceStatus[source.reviewStatus];
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const [preflightOpen, setPreflightOpen] = useState(false);
 
   return (
-    <li className="min-w-0 space-y-3 rounded-lg border p-4">
+    <li className={`min-w-0 space-y-3 rounded-lg border p-4${preflightOpen ? ' lg:col-span-2' : ''}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="break-all font-semibold">Source {source.feedVersion || source.versionId}</p>
@@ -190,12 +192,24 @@ function SourceRow({ source }: { source: PublicationSource }) {
         </div>
       )}
       {reviewed && <p role="status" className="text-sm font-medium text-primary">Classification enregistrée.</p>}
-      {source.reviewStatus === 'unverified' && !reviewOpen && !reviewed && (
-        <div className="flex justify-end border-t pt-3">
-          <Button type="button" size="sm" variant="outline" onClick={() => setReviewOpen(true)}>
-            Classifier la source
+      {!reviewOpen && !preflightOpen && (
+        <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+          {source.reviewStatus === 'unverified' && !reviewed && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setReviewOpen(true)}>
+              Classifier la source
+            </Button>
+          )}
+          <Button type="button" size="sm" variant="outline" onClick={() => setPreflightOpen(true)}>
+            Contrôler la source
           </Button>
         </div>
+      )}
+      {preflightOpen && (
+        <PublicationPreflightPanel
+          key={`${source.networkId}:${source.versionId}:${source.checksum}:${source.reviewStatus}`}
+          source={source}
+          onClose={() => setPreflightOpen(false)}
+        />
       )}
       {reviewOpen && (
         <PublicationSourceReview

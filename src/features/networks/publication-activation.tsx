@@ -7,17 +7,18 @@ import { ApiError } from '@/api/errors';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
-  activatePublication, getPublicationPreflight, getPublicationState, listPublicationBuilds,
+  activatePublication, getPublicationPreflight,
   type PublicationActivateRequest, type PublicationBuild, type PublicationEvent,
   type PublicationPreflight, type PublicationState,
 } from '@/features/networks/publication-api';
 
-export const PUBLICATION_LIFECYCLE_KEY = ['publication-lifecycle'] as const;
+import { PUBLICATION_LIFECYCLE_KEY, samePublicationState, readFreshPublicationTarget,
+  invalidatePublicationLifecycleReads } from '@/features/networks/publication-lifecycle';
 
 type ActivationContext = Omit<PublicationActivateRequest, 'confirmed' | 'reason'>;
 type ActivationCheck = { state: PublicationState; context: ActivationContext; report: PublicationPreflight };
 
-function activationContext(build: PublicationBuild, state: PublicationState): ActivationContext | null {
+function activationContext(build: PublicationBuild, state: PublicationState, networkCode: string | undefined): ActivationContext | null {
   if (state.networkId !== build.networkId || !state.enabled || build.active || build.everPublished ||
     state.revision >= Number.MAX_SAFE_INTEGER || build.effectiveVersionId === build.sourceVersionId ||
     build.effectiveVersionId === state.activeEffectiveVersionId ||
@@ -31,7 +32,7 @@ function activationContext(build: PublicationBuild, state: PublicationState): Ac
   };
   if (state.status === 'legacy_recovery') {
     const legacy = state.globalActiveLegacyVersionId;
-    if (state.revision !== 2 || !legacy || !state.globalActiveLegacyRetired ||
+    if (networkCode !== 'rge' || state.revision !== 2 || !legacy || !state.globalActiveLegacyRetired ||
       state.latestEvent?.action !== 'legacy_restored' || state.latestEvent.restoredLegacyVersionId !== legacy ||
       context.expectedPreviousVersionId === legacy) return null;
     return { ...context, resumeLegacyVersionId: legacy };
@@ -39,21 +40,14 @@ function activationContext(build: PublicationBuild, state: PublicationState): Ac
   // A retired legacy feed is active only during global emergency recovery. Another network cannot take it over.
   if (state.globalActiveLegacyRetired) return null;
   if (state.globalActiveLegacyVersionId) {
-    if (state.status !== 'unpublished' || state.revision !== 0) return null;
+    if (networkCode !== 'rge' || state.status !== 'unpublished' || state.revision !== 0) return null;
     return { ...context, retireLegacyVersionId: state.globalActiveLegacyVersionId };
   }
   return context;
 }
 
-export function canActivatePublication(build: PublicationBuild, state: PublicationState | undefined): boolean {
-  return state !== undefined && activationContext(build, state) !== null;
-}
-
-function sameState(a: PublicationState, b: PublicationState) {
-  return a.networkId === b.networkId && a.enabled === b.enabled && a.timezone === b.timezone &&
-    a.revision === b.revision && a.status === b.status && a.activeEffectiveVersionId === b.activeEffectiveVersionId &&
-    a.globalActiveLegacyVersionId === b.globalActiveLegacyVersionId && a.globalActiveLegacyRetired === b.globalActiveLegacyRetired &&
-    a.latestEvent?.id === b.latestEvent?.id;
+export function canActivatePublication(build: PublicationBuild, state: PublicationState | undefined, networkCode?: string): boolean {
+  return state !== undefined && activationContext(build, state, networkCode) !== null;
 }
 
 function validReceipt(event: PublicationEvent, build: PublicationBuild, request: PublicationActivateRequest) {
@@ -142,9 +136,9 @@ function ActivationConfirmation({ build, check, busy, onCancel, onConfirm }: Con
   );
 }
 
-type PanelProps = { build: PublicationBuild; offset: number; currentState: PublicationState | undefined; stateFetching: boolean; onClose: () => void };
+type PanelProps = { build: PublicationBuild; offset: number; networkCode?: string; currentState: PublicationState | undefined; stateFetching: boolean; onClose: () => void };
 
-export function PublicationActivationPanel({ build, offset, currentState, stateFetching, onClose }: PanelProps) {
+export function PublicationActivationPanel({ build, offset, networkCode, currentState, stateFetching, onClose }: PanelProps) {
   const queryClient = useQueryClient();
   const submitting = useRef(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -152,25 +146,11 @@ export function PublicationActivationPanel({ build, offset, currentState, stateF
   const pending = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY });
   const prefix = ['networks', build.networkId, 'publications'] as const;
   const checks = useQuery({
-    queryKey: [...prefix, 'activation-check', build.effectiveVersionId, build.fingerprint, offset],
+    queryKey: [...prefix, 'activation-check', build.effectiveVersionId, build.fingerprint, offset, networkCode],
     queryFn: async ({ signal }): Promise<ActivationCheck> => {
       // 1. Read the actual audit head and the selected immutable build again.
-      const [state, page] = await Promise.all([
-        queryClient.fetchQuery({ queryKey: [...prefix, 'state'], staleTime: 0, retry: false,
-          queryFn: async ({ signal: stateSignal }) => {
-            const fresh = await getPublicationState(build.networkId, stateSignal);
-            if (fresh.networkId !== build.networkId) throw new Error('Réseau inattendu.');
-            return fresh;
-          } }),
-        listPublicationBuilds(build.networkId, offset, signal),
-      ]);
-      if (page.offset !== offset || page.items.some((item) => item.networkId !== build.networkId)) throw new Error('Liste de versions incohérente.');
-      const matches = page.items.filter((item) => item.effectiveVersionId === build.effectiveVersionId);
-      const fresh = matches[0];
-      if (matches.length !== 1 || !fresh || fresh.fingerprint !== build.fingerprint || fresh.sourceVersionId !== build.sourceVersionId) {
-        throw new Error('La version a changé ou n’apparaît plus dans la page consultée. Actualisez la liste.');
-      }
-      const context = activationContext(fresh, state);
+      const { state, fresh } = await readFreshPublicationTarget(queryClient, build, offset, signal);
+      const context = activationContext(fresh, state, networkCode);
       if (!context) throw new Error('La version ou l’état du réseau ne permet plus une activation.');
       // 2. Require a new operational report with the exact fingerprint of the already-built version.
       const report = await getPublicationPreflight(build.networkId, build.sourceVersionId, signal);
@@ -195,16 +175,12 @@ export function PublicationActivationPanel({ build, offset, currentState, stateF
     onSettled: () => {
       submitting.current = false;
       // 4. A timeout may follow a committed event. Invalidate read models, never infer state from the receipt, never retry POST.
-      // Legacy cutover/recovery is global, so refresh cached publication projections for all networks.
-      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === 'networks' && queryKey[2] === 'publications' &&
-        (queryKey[3] === 'state' || queryKey[3] === 'builds' || queryKey[3] === 'history') });
-      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === 'networks' && queryKey[2] === 'publications' &&
-        queryKey[3] === 'activation-check', refetchType: 'none' });
+      invalidatePublicationLifecycleReads(queryClient);
     },
   });
   const busy = pending > 0 || mutation.isPending;
   const checking = checks.isPending || checks.fetchStatus !== 'idle' || stateFetching;
-  const current = checks.isSuccess && !checks.isStale && currentState !== undefined && sameState(checks.data.state, currentState);
+  const current = checks.isSuccess && !checks.isStale && currentState !== undefined && samePublicationState(checks.data.state, currentState);
   const ready = !checking && current && !mutation.isError && !mutation.isSuccess;
 
   function confirm(request: PublicationActivateRequest) {

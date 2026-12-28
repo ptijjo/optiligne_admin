@@ -9,7 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { canActivatePublication, PublicationActivationPanel, PUBLICATION_LIFECYCLE_KEY } from '@/features/networks/publication-activation';
+import { canActivatePublication, PublicationActivationPanel } from '@/features/networks/publication-activation';
+import { PUBLICATION_LIFECYCLE_KEY } from '@/features/networks/publication-lifecycle';
+import { canRecoverPublication, PublicationRecoveryPanel, type RecoveryOperation } from '@/features/networks/publication-recovery';
 import { PublicationPreflightPanel } from '@/features/networks/publication-preflight';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
 
@@ -26,7 +28,7 @@ import {
   type PublicationState,
 } from '@/features/networks/publication-api';
 
-type DashboardProps = { networkId: string; networkName: string };
+type DashboardProps = { networkId: string; networkName: string; networkCode?: string };
 type Section = 'sources' | 'builds' | 'history';
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
@@ -229,7 +231,7 @@ function SourceRow({ source }: { source: PublicationSource }) {
   );
 }
 
-function BuildRow({ build, onActivate }: { build: PublicationBuild; onActivate?: () => void }) {
+function BuildRow({ build, onActivate, onRollback, onRestore }: { build: PublicationBuild; onActivate?: () => void; onRollback?: () => void; onRestore?: () => void }) {
   const label = build.active ? 'Active' : build.everPublished ? 'Déjà publiée' : 'Jamais publiée';
   return (
     <li className="min-w-0 space-y-3 rounded-lg border p-4">
@@ -244,8 +246,10 @@ function BuildRow({ build, onActivate }: { build: PublicationBuild; onActivate?:
       </dl>
       <p className="text-xs text-muted-foreground">Construite le {formatDate(build.createdAt)}</p>
       <p className="break-all text-xs text-muted-foreground">Auteur : {build.requestedBy}</p>
-      {onActivate && <div className="flex justify-end border-t pt-3">
-        <Button type="button" size="sm" variant="outline" onClick={onActivate}>Activer la version</Button>
+      {(onActivate || onRollback || onRestore) && <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+        {onActivate && <Button type="button" size="sm" variant="outline" onClick={onActivate}>Activer la version</Button>}
+        {onRollback && <Button type="button" size="sm" variant="outline" onClick={onRollback}>Revenir à cette version</Button>}
+        {onRestore && <Button type="button" size="sm" variant="outline" onClick={onRestore}>Restaurer la version historique</Button>}
       </div>}
     </li>
   );
@@ -363,9 +367,9 @@ const sections = [
   { id: 'history', label: 'Historique', icon: History },
 ] as const;
 
-function DashboardContent({ networkId }: { networkId: string }) {
+function DashboardContent({ networkId, networkCode }: { networkId: string; networkCode?: string }) {
   const [section, setSection] = useState<Section>('sources');
-  const [activation, setActivation] = useState<{ build: PublicationBuild; offset: number } | null>(null);
+  const [selection, setSelection] = useState<{ operation: 'activate' | RecoveryOperation; build: PublicationBuild; offset: number } | null>(null);
   const state = usePublicationState(networkId);
   const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
   const currentState = state.isSuccess && !state.isFetching ? state.data : undefined;
@@ -379,7 +383,7 @@ function DashboardContent({ networkId }: { networkId: string }) {
             variant={section === entry.id ? 'default' : 'outline'}
             aria-pressed={section === entry.id}
             disabled={lifecycleBusy}
-            onClick={() => { setActivation(null); setSection(entry.id); }}>
+            onClick={() => { setSelection(null); setSection(entry.id); }}>
             <entry.icon className="size-4" /> {entry.label}
           </Button>
         ))}
@@ -390,18 +394,27 @@ function DashboardContent({ networkId }: { networkId: string }) {
           error="Impossible de charger les sources GTFS." load={listPublicationSources} grid
           renderItem={(source) => <SourceRow key={source.versionId} source={source} />} />
       )}
-      {section === 'builds' && activation && (
-        <PublicationActivationPanel key={activation.build.effectiveVersionId}
-          build={activation.build} offset={activation.offset} currentState={currentState}
-          stateFetching={state.isFetching} onClose={() => setActivation(null)} />
+      {section === 'builds' && selection?.operation === 'activate' && (
+        <PublicationActivationPanel key={`activate:${selection.build.effectiveVersionId}`}
+          build={selection.build} offset={selection.offset} networkCode={networkCode} currentState={currentState}
+          stateFetching={state.isFetching} onClose={() => setSelection(null)} />
+      )}
+      {section === 'builds' && selection && selection.operation !== 'activate' && (
+        <PublicationRecoveryPanel key={`${selection.operation}:${selection.build.effectiveVersionId}`}
+          operation={selection.operation} build={selection.build} offset={selection.offset} networkCode={networkCode}
+          currentState={currentState} stateFetching={state.isFetching} onClose={() => setSelection(null)} />
       )}
       {section === 'builds' && (
         <Collection<PublicationBuild> key="builds" networkId={networkId} section="builds"
           title="Versions effectives préparées" empty="Aucune version effective préparée pour ce réseau."
           error="Impossible de charger les versions effectives." load={listPublicationBuilds} grid
           renderItem={(build, offset) => <BuildRow key={build.effectiveVersionId} build={build}
-            onActivate={!activation && !lifecycleBusy && canActivatePublication(build, currentState)
-              ? () => setActivation({ build, offset }) : undefined} />} />
+            onActivate={!selection && !lifecycleBusy && canActivatePublication(build, currentState, networkCode)
+              ? () => setSelection({ operation: 'activate', build, offset }) : undefined}
+            onRollback={!selection && !lifecycleBusy && canRecoverPublication('rollback', build, currentState, networkCode)
+              ? () => setSelection({ operation: 'rollback', build, offset }) : undefined}
+            onRestore={!selection && !lifecycleBusy && canRecoverPublication('restore', build, currentState, networkCode)
+              ? () => setSelection({ operation: 'restore', build, offset }) : undefined} />} />
       )}
       {section === 'history' && (
         <Collection<PublicationEvent> key="history" networkId={networkId} section="history"
@@ -413,7 +426,7 @@ function DashboardContent({ networkId }: { networkId: string }) {
   );
 }
 
-export function PublicationDashboard({ networkId, networkName }: DashboardProps) {
+export function PublicationDashboard({ networkId, networkName, networkCode }: DashboardProps) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
@@ -437,7 +450,7 @@ export function PublicationDashboard({ networkId, networkName }: DashboardProps)
         </CardHeader>
         {expanded && (
           <CardContent id={contentId}>
-            <DashboardContent key={networkId} networkId={networkId} />
+            <DashboardContent key={networkId} networkId={networkId} networkCode={networkCode} />
           </CardContent>
         )}
       </Card>

@@ -266,6 +266,7 @@ export function NetworkList() {
         <PublicationDashboard
           networkId={selected.id}
           networkName={selected.name}
+          networkCode={selected.code}
         />
       )}
 

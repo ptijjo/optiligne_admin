@@ -83,7 +83,7 @@ async function openBuilds() {
   const user = userEvent.setup();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>
-    <PublicationDashboard networkId={networkId} networkName="Grand Est" />
+    <PublicationDashboard networkId={networkId} networkName="Grand Est" networkCode="rge" />
   </QueryClientProvider>);
   await user.click(screen.getByRole('button', { name: 'Consulter les publications' }));
   await user.click(screen.getByRole('button', { name: 'Versions effectives' }));

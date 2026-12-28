@@ -28,6 +28,40 @@ export const publicationPermissionsSchema = z.object({
 );
 export type PublicationPermissions = z.infer<typeof publicationPermissionsSchema>;
 
+// Grant identifiers follow the backend's bounded, exact lifecycle IDs.
+export const publicationGrantIdSchema = z.string().refine((value) =>
+  value !== '' && value === value.trim() && Array.from(value).length <= 32 && !value.includes('\0'),
+  'Identifiant de compte invalide.',
+);
+export const publicationGrantSchema = z.object({
+  adminUserId: publicationGrantIdSchema,
+  email: z.string(),
+});
+export const publicationGrantPageSchema = z.object({
+  items: z.array(publicationGrantSchema).max(PUBLICATION_PAGE_SIZE),
+  offset: offsetSchema,
+  hasMore: z.boolean(),
+}).refine((value) => new Set(value.items.map((item) => item.adminUserId)).size === value.items.length,
+  'Liste des habilitations incohérente.');
+export const publicationGrantRequestSchema = z.object({
+  adminUserId: publicationGrantIdSchema,
+  reason: reasonSchema,
+}).strict();
+export const publicationRevokeGrantRequestSchema = z.object({ reason: reasonSchema }).strict();
+export const publicationGrantReceiptSchema = z.object({
+  id: publicationGrantIdSchema,
+  networkId: publicationGrantIdSchema,
+  adminUserId: publicationGrantIdSchema,
+  action: z.enum(['granted', 'revoked']),
+  requestedBy: publicationGrantIdSchema,
+  reason: reasonSchema,
+});
+export type PublicationGrant = z.infer<typeof publicationGrantSchema>;
+export type PublicationGrantPage = z.infer<typeof publicationGrantPageSchema>;
+export type PublicationGrantRequest = z.infer<typeof publicationGrantRequestSchema>;
+export type PublicationRevokeGrantRequest = z.infer<typeof publicationRevokeGrantRequestSchema>;
+export type PublicationGrantReceipt = z.infer<typeof publicationGrantReceiptSchema>;
+
 export const publicationReviewStatusSchema = z.enum(['unverified', 'approved', 'test']);
 
 const sourceFields = {
@@ -300,6 +334,23 @@ function pageOptions(offset: number, signal?: AbortSignal) {
 
 export function getPublicationPermissions(networkId: string, signal?: AbortSignal): Promise<PublicationPermissions> {
   return api.get(`${publicationPath(networkId)}/permissions`, publicationPermissionsSchema, { signal });
+}
+
+export async function listPublicationGrants(networkId: string, offset = 0, signal?: AbortSignal): Promise<PublicationGrantPage> {
+  const page = await api.get(`${publicationPath(networkId)}/grants`, publicationGrantPageSchema, pageOptions(offset, signal));
+  if (page.offset !== offset) throw new Error('Page des habilitations incohérente.');
+  return page;
+}
+
+export function grantPublicationAccess(networkId: string, request: PublicationGrantRequest): Promise<PublicationGrantReceipt> {
+  return api.post(`${publicationPath(networkId)}/grants`, publicationGrantRequestSchema.parse(request),
+    publicationGrantReceiptSchema, { timeoutMs: PUBLICATION_TIMEOUT_MS });
+}
+
+export function revokePublicationAccess(networkId: string, adminUserId: string, request: PublicationRevokeGrantRequest): Promise<PublicationGrantReceipt> {
+  const target = encodeURIComponent(publicationGrantIdSchema.parse(adminUserId));
+  return api.post(`${publicationPath(networkId)}/grants/${target}/revoke`, publicationRevokeGrantRequestSchema.parse(request),
+    publicationGrantReceiptSchema, { timeoutMs: PUBLICATION_TIMEOUT_MS });
 }
 
 export function getPublicationState(networkId: string, signal?: AbortSignal): Promise<PublicationState> {

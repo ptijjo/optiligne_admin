@@ -13,6 +13,7 @@ import { canActivatePublication, PublicationActivationPanel } from '@/features/n
 import { PUBLICATION_LIFECYCLE_KEY } from '@/features/networks/publication-lifecycle';
 import { canRecoverPublication, PublicationRecoveryPanel, type RecoveryOperation } from '@/features/networks/publication-recovery';
 import { PublicationPreflightPanel } from '@/features/networks/publication-preflight';
+import { PublicationGrantPanel, PUBLICATION_GRANT_MUTATION_KEY } from '@/features/networks/publication-grants';
 import { PublicationPermissionGate } from '@/features/networks/publication-permissions';
 import type { PublicationPermissions } from '@/features/networks/publication-api';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
@@ -31,7 +32,7 @@ import {
 } from '@/features/networks/publication-api';
 
 type DashboardProps = { networkId: string; networkName: string; networkCode?: string };
-type Section = 'sources' | 'builds' | 'history';
+type Section = 'sources' | 'builds' | 'history' | 'grants';
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
   dateStyle: 'short',
@@ -293,7 +294,7 @@ function PublicationHistoryRow({ event }: { event: PublicationEvent }) {
 type PublicationPage<T> = { items: T[]; offset: number; hasMore: boolean };
 type CollectionProps<T> = {
   networkId: string;
-  section: Section;
+  section: Exclude<Section, 'grants'>;
   title: string;
   empty: string;
   error: string;
@@ -374,6 +375,7 @@ function DashboardContent({ networkId, networkCode, permissions }: { networkId: 
   const [selection, setSelection] = useState<{ operation: 'activate' | RecoveryOperation; build: PublicationBuild; offset: number } | null>(null);
   const state = usePublicationState(networkId);
   const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
+  const grantBusy = useIsMutating({ mutationKey: PUBLICATION_GRANT_MUTATION_KEY(networkId) }) > 0;
   const currentState = state.isSuccess && !state.isFetching ? state.data : undefined;
 
   return (
@@ -384,12 +386,22 @@ function DashboardContent({ networkId, networkCode, permissions }: { networkId: 
           <Button key={entry.id} type="button" size="sm"
             variant={section === entry.id ? 'default' : 'outline'}
             aria-pressed={section === entry.id}
-            disabled={lifecycleBusy}
+            disabled={lifecycleBusy || grantBusy}
             onClick={() => { setSelection(null); setSection(entry.id); }}>
             <entry.icon className="size-4" /> {entry.label}
           </Button>
         ))}
+        {permissions.canManageGrants && (
+          <Button type="button" size="sm" variant={section === 'grants' ? 'default' : 'outline'}
+            aria-pressed={section === 'grants'} disabled={lifecycleBusy || grantBusy}
+            onClick={() => { setSelection(null); setSection('grants'); }}>
+            Gérer les habilitations
+          </Button>
+        )}
       </div>
+      {section === 'grants' && permissions.canManageGrants && (
+        <PublicationGrantPanel networkId={networkId} />
+      )}
       {section === 'sources' && (
         <Collection<PublicationSource> key="sources" networkId={networkId} section="sources"
           title="Sources officielles" empty="Aucune source GTFS pour ce réseau."
@@ -432,6 +444,7 @@ export function PublicationDashboard({ networkId, networkName, networkCode }: Da
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
+  const grantBusy = useIsMutating({ mutationKey: PUBLICATION_GRANT_MUTATION_KEY(networkId) }) > 0;
 
   return (
     <section aria-label="Publications GTFS">
@@ -445,7 +458,7 @@ export function PublicationDashboard({ networkId, networkName, networkCode }: Da
               <p className="mt-1 text-xs text-muted-foreground">{networkName} · Gestion des publications</p>
             </div>
             <Button type="button" variant="outline" size="sm" aria-expanded={expanded}
-              aria-controls={contentId} disabled={lifecycleBusy} onClick={() => setExpanded((current) => !current)}>
+              aria-controls={contentId} disabled={lifecycleBusy || grantBusy} onClick={() => setExpanded((current) => !current)}>
               {expanded ? 'Masquer les publications' : 'Consulter les publications'}
             </Button>
           </div>
@@ -453,7 +466,11 @@ export function PublicationDashboard({ networkId, networkName, networkCode }: Da
         {expanded && (
           <CardContent id={contentId}>
             <PublicationPermissionGate key={networkId} networkId={networkId}>
-              {(permissions) => <DashboardContent networkId={networkId} networkCode={networkCode} permissions={permissions} />}
+              {(permissions) => (
+                <DashboardContent
+                  key={`${networkId}:${permissions.canManageGrants}:${permissions.canManageLegacy}`}
+                  networkId={networkId} networkCode={networkCode} permissions={permissions} />
+              )}
             </PublicationPermissionGate>
           </CardContent>
         )}

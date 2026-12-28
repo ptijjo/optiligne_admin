@@ -30,8 +30,12 @@ export async function readFreshPublicationTarget(queryClient: QueryClient, build
   return { state, fresh };
 }
 
-export function invalidatePublicationLifecycleReads(queryClient: QueryClient) {
+export function invalidatePublicationLifecycleReads(queryClient: QueryClient, networkId: string) {
   // An HTTP failure can follow a committed event. Update read models, not from the POST receipt.
+  // Active flags are also shown by the network summary and version cards.
+  // These exact keys do not invalidate permissions, imports or draft details.
+  void queryClient.invalidateQueries({ queryKey: ['networks'], exact: true });
+  void queryClient.invalidateQueries({ queryKey: ['networks', networkId, 'versions'], exact: true });
   // Historic transitions are global, including projections for other networks.
   void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === 'networks' && queryKey[2] === 'publications' &&
     (queryKey[3] === 'state' || queryKey[3] === 'builds' || queryKey[3] === 'history') });

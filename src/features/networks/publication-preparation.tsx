@@ -39,6 +39,10 @@ export function usePublicationPreparation(source: PublicationSource) {
       // Even a transport error can follow a committed build. Reconcile only through reads.
       void queryClient.invalidateQueries({ queryKey: [...prefix, 'builds'] });
       void queryClient.invalidateQueries({ queryKey: [...prefix, 'state'] });
+      // A prepared effective version also appears in the network's version
+      // history and total count. Reconcile those projections via GET.
+      void queryClient.invalidateQueries({ queryKey: ['networks'], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ['networks', source.networkId, 'versions'], exact: true });
       // Explicitly require the operator to start a new preflight; do not loop into another POST.
       void queryClient.invalidateQueries({ queryKey: [...prefix, 'preflight', source.versionId], refetchType: 'none' });
     },

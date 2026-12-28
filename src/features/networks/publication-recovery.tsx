@@ -152,7 +152,7 @@ export function PublicationRecoveryPanel({ operation, build, offset, networkCode
     onSettled: () => {
       submitting.current = false;
       // 3. Reconcile from GET projections on every outcome, including ambiguous timeout.
-      invalidatePublicationLifecycleReads(queryClient);
+      invalidatePublicationLifecycleReads(queryClient, build.networkId);
     },
   });
   const busy = pending > 0 || mutation.isPending;

@@ -175,7 +175,7 @@ export function PublicationActivationPanel({ build, offset, networkCode, canMana
     onSettled: () => {
       submitting.current = false;
       // 4. A timeout may follow a committed event. Invalidate read models, never infer state from the receipt, never retry POST.
-      invalidatePublicationLifecycleReads(queryClient);
+      invalidatePublicationLifecycleReads(queryClient, build.networkId);
     },
   });
   const busy = pending > 0 || mutation.isPending;

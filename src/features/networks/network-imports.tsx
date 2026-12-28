@@ -211,6 +211,13 @@ export function NetworkImports({
       queryKey: ['networks', network.id, 'versions'],
       exact: true,
     });
+
+    // A completed import may create a new official source. Refresh every
+    // cached source page for this network, but refetch only active readers.
+    void queryClient.invalidateQueries({
+      queryKey: ['networks', network.id, 'publications', 'sources'],
+      refetchType: 'active',
+    });
   }, [completedSignature, network.id, queryClient]);
 
   function selectFile(selected: File | undefined) {

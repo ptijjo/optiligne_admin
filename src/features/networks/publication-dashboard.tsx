@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { Database, FileCheck, History, RefreshCw, ShieldAlert } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { canActivatePublication, PublicationActivationPanel, PUBLICATION_LIFECYCLE_KEY } from '@/features/networks/publication-activation';
 import { PublicationPreflightPanel } from '@/features/networks/publication-preflight';
 import { PublicationSourceReview } from '@/features/networks/publication-source-review';
 
@@ -119,8 +120,8 @@ function PublicationStateDetails({ state }: { state: PublicationState }) {
   );
 }
 
-function StatePanel({ networkId }: { networkId: string }) {
-  const state = useQuery({
+function usePublicationState(networkId: string) {
+  return useQuery({
     queryKey: ['networks', networkId, 'publications', 'state'],
     queryFn: async ({ signal }) => {
       const result = await getPublicationState(networkId, signal);
@@ -129,7 +130,9 @@ function StatePanel({ networkId }: { networkId: string }) {
     },
     retry: false,
   });
+}
 
+function StatePanel({ state }: { state: ReturnType<typeof usePublicationState> }) {
   return (
     <section aria-label="État de publication" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,7 +229,7 @@ function SourceRow({ source }: { source: PublicationSource }) {
   );
 }
 
-function BuildRow({ build }: { build: PublicationBuild }) {
+function BuildRow({ build, onActivate }: { build: PublicationBuild; onActivate?: () => void }) {
   const label = build.active ? 'Active' : build.everPublished ? 'Déjà publiée' : 'Jamais publiée';
   return (
     <li className="min-w-0 space-y-3 rounded-lg border p-4">
@@ -241,6 +244,9 @@ function BuildRow({ build }: { build: PublicationBuild }) {
       </dl>
       <p className="text-xs text-muted-foreground">Construite le {formatDate(build.createdAt)}</p>
       <p className="break-all text-xs text-muted-foreground">Auteur : {build.requestedBy}</p>
+      {onActivate && <div className="flex justify-end border-t pt-3">
+        <Button type="button" size="sm" variant="outline" onClick={onActivate}>Activer la version</Button>
+      </div>}
     </li>
   );
 }
@@ -286,7 +292,7 @@ type CollectionProps<T> = {
   empty: string;
   error: string;
   load: (networkId: string, offset: number, signal?: AbortSignal) => Promise<PublicationPage<T>>;
-  renderItem: (item: T) => ReactNode;
+  renderItem: (item: T, offset: number) => ReactNode;
   grid?: boolean;
 };
 
@@ -330,7 +336,7 @@ function Collection<T extends { networkId: string }>({
       {page.isSuccess && (
         page.data.items.length === 0
           ? <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{empty}</p>
-          : <ul className={grid ? 'grid gap-3 lg:grid-cols-2' : 'space-y-2'}>{page.data.items.map(renderItem)}</ul>
+          : <ul className={grid ? 'grid gap-3 lg:grid-cols-2' : 'space-y-2'}>{page.data.items.map((item) => renderItem(item, offset))}</ul>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -359,16 +365,21 @@ const sections = [
 
 function DashboardContent({ networkId }: { networkId: string }) {
   const [section, setSection] = useState<Section>('sources');
+  const [activation, setActivation] = useState<{ build: PublicationBuild; offset: number } | null>(null);
+  const state = usePublicationState(networkId);
+  const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
+  const currentState = state.isSuccess && !state.isFetching ? state.data : undefined;
 
   return (
     <div className="space-y-5">
-      <StatePanel networkId={networkId} />
+      <StatePanel state={state} />
       <div role="group" aria-label="Consultation des publications" className="flex flex-wrap gap-2 border-t pt-4">
         {sections.map((entry) => (
           <Button key={entry.id} type="button" size="sm"
             variant={section === entry.id ? 'default' : 'outline'}
             aria-pressed={section === entry.id}
-            onClick={() => setSection(entry.id)}>
+            disabled={lifecycleBusy}
+            onClick={() => { setActivation(null); setSection(entry.id); }}>
             <entry.icon className="size-4" /> {entry.label}
           </Button>
         ))}
@@ -379,11 +390,18 @@ function DashboardContent({ networkId }: { networkId: string }) {
           error="Impossible de charger les sources GTFS." load={listPublicationSources} grid
           renderItem={(source) => <SourceRow key={source.versionId} source={source} />} />
       )}
+      {section === 'builds' && activation && (
+        <PublicationActivationPanel key={activation.build.effectiveVersionId}
+          build={activation.build} offset={activation.offset} currentState={currentState}
+          stateFetching={state.isFetching} onClose={() => setActivation(null)} />
+      )}
       {section === 'builds' && (
         <Collection<PublicationBuild> key="builds" networkId={networkId} section="builds"
           title="Versions effectives préparées" empty="Aucune version effective préparée pour ce réseau."
           error="Impossible de charger les versions effectives." load={listPublicationBuilds} grid
-          renderItem={(build) => <BuildRow key={build.effectiveVersionId} build={build} />} />
+          renderItem={(build, offset) => <BuildRow key={build.effectiveVersionId} build={build}
+            onActivate={!activation && !lifecycleBusy && canActivatePublication(build, currentState)
+              ? () => setActivation({ build, offset }) : undefined} />} />
       )}
       {section === 'history' && (
         <Collection<PublicationEvent> key="history" networkId={networkId} section="history"
@@ -398,6 +416,7 @@ function DashboardContent({ networkId }: { networkId: string }) {
 export function PublicationDashboard({ networkId, networkName }: DashboardProps) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
+  const lifecycleBusy = useIsMutating({ mutationKey: PUBLICATION_LIFECYCLE_KEY }) > 0;
 
   return (
     <section aria-label="Publications GTFS">
@@ -408,10 +427,10 @@ export function PublicationDashboard({ networkId, networkName }: DashboardProps)
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 <Database className="size-5 shrink-0 text-primary" /> Publications GTFS
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">{networkName} · Publications en lecture seule</p>
+              <p className="mt-1 text-xs text-muted-foreground">{networkName} · Gestion des publications</p>
             </div>
             <Button type="button" variant="outline" size="sm" aria-expanded={expanded}
-              aria-controls={contentId} onClick={() => setExpanded((current) => !current)}>
+              aria-controls={contentId} disabled={lifecycleBusy} onClick={() => setExpanded((current) => !current)}>
               {expanded ? 'Masquer les publications' : 'Consulter les publications'}
             </Button>
           </div>

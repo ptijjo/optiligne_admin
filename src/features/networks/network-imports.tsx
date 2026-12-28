@@ -168,8 +168,10 @@ function ImportJobRow({ job }: { job: ImportJob }) {
 
 export function NetworkImports({
   network,
+  canEdit,
 }: {
   network: Network;
+  canEdit: boolean;
 }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -216,7 +218,7 @@ export function NetworkImports({
     setFileError('');
     upload.reset();
 
-    if (!selected) {
+    if (!canEdit || !selected) {
       return;
     }
 
@@ -240,6 +242,7 @@ export function NetworkImports({
 
   function submit() {
     if (
+      !canEdit ||
       !file ||
       hasOpenJob ||
       upload.isPending ||
@@ -261,6 +264,7 @@ export function NetworkImports({
   }
 
   const disabled =
+    !canEdit ||
     !network.enabled ||
     hasOpenJob ||
     upload.isPending ||
@@ -268,110 +272,112 @@ export function NetworkImports({
 
   return (
     <section className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Upload className="size-5 text-primary" />
-            Importer un GTFS
-          </CardTitle>
+      {canEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Upload className="size-5 text-primary" />
+              Importer un GTFS
+            </CardTitle>
 
-          <p className="text-sm text-muted-foreground">
-            Réseau : {network.name}
-          </p>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          <div className="rounded-xl border border-dashed p-6">
-            <label
-              htmlFor="gtfs-archive"
-              className="text-sm font-medium"
-            >
-              Archive GTFS (.zip)
-            </label>
-
-            <input
-              ref={fileInput}
-              id="gtfs-archive"
-              type="file"
-              accept=".zip,application/zip"
-              disabled={disabled}
-              onChange={(event) =>
-                selectFile(event.target.files?.[0])
-              }
-              className="mt-3 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:font-medium disabled:opacity-50"
-            />
-
-            <p className="mt-3 text-xs text-muted-foreground">
-              Format ZIP uniquement — 512 Mio maximum.
+            <p className="text-sm text-muted-foreground">
+              Réseau : {network.name}
             </p>
+          </CardHeader>
 
-            {file && (
-              <p className="mt-3 break-all text-sm font-medium">
-                {file.name} — {formatBytes(file.size)}
+          <CardContent className="space-y-4">
+            <div className="rounded-xl border border-dashed p-6">
+              <label
+                htmlFor="gtfs-archive"
+                className="text-sm font-medium"
+              >
+                Archive GTFS (.zip)
+              </label>
+
+              <input
+                ref={fileInput}
+                id="gtfs-archive"
+                type="file"
+                accept=".zip,application/zip"
+                disabled={disabled}
+                onChange={(event) =>
+                  selectFile(event.target.files?.[0])
+                }
+                className="mt-3 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:font-medium disabled:opacity-50"
+              />
+
+              <p className="mt-3 text-xs text-muted-foreground">
+                Format ZIP uniquement — 512 Mio maximum.
               </p>
+
+              {file && (
+                <p className="mt-3 break-all text-sm font-medium">
+                  {file.name} — {formatBytes(file.size)}
+                </p>
+              )}
+            </div>
+
+            {fileError && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {fileError}
+                </AlertDescription>
+              </Alert>
             )}
-          </div>
 
-          {fileError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {fileError}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {upload.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {upload.error instanceof Error
-                  ? upload.error.message
-                  : "Impossible d'envoyer l'archive."}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {hasOpenJob && (
-            <Alert>
-              <AlertDescription>
-                Un import est déjà en attente ou en cours
-                pour ce réseau.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {!network.enabled && (
-            <Alert>
-              <AlertDescription>
-                Ce réseau est désactivé.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          <Button
-            type="button"
-            onClick={submit}
-            disabled={disabled || !file}
-            className="w-full sm:w-auto"
-          >
-            {upload.isPending ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Envoi en cours…
-              </>
-            ) : (
-              <>
-                <Upload className="mr-2 size-4" />
-                Lancer l&apos;import
-              </>
+            {upload.isError && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {upload.error instanceof Error
+                    ? upload.error.message
+                    : "Impossible d'envoyer l'archive."}
+                </AlertDescription>
+              </Alert>
             )}
-          </Button>
 
-          <p className="text-xs text-muted-foreground">
-            L&apos;import s&apos;effectue en arrière-plan.
-            Aucune version n&apos;est publiée automatiquement.
-          </p>
-        </CardContent>
-      </Card>
+            {hasOpenJob && (
+              <Alert>
+                <AlertDescription>
+                  Un import est déjà en attente ou en cours
+                  pour ce réseau.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {!network.enabled && (
+              <Alert>
+                <AlertDescription>
+                  Ce réseau est désactivé.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <Button
+              type="button"
+              onClick={submit}
+              disabled={disabled || !file}
+              className="w-full sm:w-auto"
+            >
+              {upload.isPending ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Envoi en cours…
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 size-4" />
+                  Lancer l&apos;import
+                </>
+              )}
+            </Button>
+
+            <p className="text-xs text-muted-foreground">
+              L&apos;import s&apos;effectue en arrière-plan.
+              Aucune version n&apos;est publiée automatiquement.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Bus, Database } from 'lucide-react';
 import { NetworkImports } from '@/features/networks/network-imports';
+import { NetworkPermissionGate } from '@/features/networks/network-permissions';
 import { PublicationDashboard } from '@/features/networks/publication-dashboard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,7 @@ import {
   useNetworkVersions,
 } from '@/features/networks/hooks';
 
-import type { NetworkVersion } from '@/features/networks/types';
+import type { Network, NetworkVersion } from '@/features/networks/types';
 import { cn } from '@/lib/utils';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
@@ -188,8 +189,6 @@ export function NetworkList() {
     networks.data?.find((network) => network.id === selectedId) ??
     networks.data?.[0];
 
-  const versions = useNetworkVersions(selected?.id ?? '');
-
   if (networks.isPending) {
     return (
       <div className="grid gap-3 sm:grid-cols-2">
@@ -271,49 +270,57 @@ export function NetworkList() {
       )}
 
       {selected && (
-        <NetworkImports
-          key={selected.id}
-          network={selected}
-        />
+        <NetworkPermissionGate key={selected.id} networkId={selected.id}>
+          {(permissions) => (
+            <NetworkDrafts network={selected} canEdit={permissions.canEdit} />
+          )}
+        </NetworkPermissionGate>
       )}
+    </div>
+  );
+}
 
-      {selected && (
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Database className="size-5 text-muted-foreground" />
+function NetworkDrafts({ network, canEdit }: { network: Network; canEdit: boolean }) {
+  const versions = useNetworkVersions(network.id);
 
-            <h2 className="text-lg font-semibold">
-              {selected.name} — Historique des versions
-            </h2>
-          </div>
+  return (
+    <div className="space-y-8">
+      <NetworkImports key={`${network.id}:${canEdit}`} network={network} canEdit={canEdit} />
+      <section className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Database className="size-5 text-muted-foreground" />
 
-          {versions.isPending && (
-            <Skeleton className="h-40 rounded-xl" />
-          )}
+          <h2 className="text-lg font-semibold">
+            {network.name} — Historique des versions
+          </h2>
+        </div>
 
-          {versions.isError && (
-            <Alert>
-              <AlertDescription>
-                Impossible de charger les versions du réseau.
-              </AlertDescription>
-            </Alert>
-          )}
+        {versions.isPending && (
+          <Skeleton className="h-40 rounded-xl" />
+        )}
 
-          {versions.isSuccess && versions.data.length === 0 && (
-            <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-              Aucune version importée pour ce réseau.
-            </p>
-          )}
+        {versions.isError && (
+          <Alert>
+            <AlertDescription>
+              Impossible de charger les versions du réseau.
+            </AlertDescription>
+          </Alert>
+        )}
 
-          {versions.data?.map((version) => (
-           <VersionCard
-           key={version.id}
-           version={version}
-           networkId={selected.id}
-         />
-          ))}
-        </section>
-      )}
+        {versions.isSuccess && versions.data.length === 0 && (
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+            Aucune version importée pour ce réseau.
+          </p>
+        )}
+
+        {versions.data?.map((version) => (
+          <VersionCard
+            key={version.id}
+            version={version}
+            networkId={network.id}
+          />
+        ))}
+      </section>
     </div>
   );
 }

@@ -345,6 +345,8 @@ describe('PublicationDashboard', () => {
     };
     server.use(
       http.get(`${API}/admin/networks`, () => jsonOk([network, { ...network, id: otherId, name: 'CASAS', code: 'casas' }])),
+      http.get(`${API}/admin/networks/${networkId}/permissions`, () => jsonOk({ canRead: true, canEdit: false, canPublish: true, canManageEditorGrants: false })),
+      http.get(`${API}/admin/networks/${otherId}/permissions`, () => jsonOk({ canRead: true, canEdit: false, canPublish: true, canManageEditorGrants: false })),
       http.get(`${API}/admin/networks/${networkId}/imports`, () => jsonOk([])),
       http.get(`${API}/admin/networks/${otherId}/imports`, () => jsonOk([])),
       http.get(`${API}/admin/networks/${networkId}/versions`, () => jsonOk([])),

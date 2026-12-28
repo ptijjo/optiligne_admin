@@ -13,6 +13,8 @@ import {
   uploadNetworkArchive,
 } from '@/features/networks/api';
 
+import { networkUploadKey } from '@/features/networks/network-permissions-api';
+
 import type { ImportJob } from '@/features/networks/types';
 
 export function useNetworks() {
@@ -26,6 +28,7 @@ export function useNetworkVersions(networkId: string) {
   return useQuery({
     queryKey: ['networks', networkId, 'versions'],
     queryFn: () => listNetworkVersions(networkId),
+    retry: false,
     enabled: Boolean(networkId),
   });
 }
@@ -34,6 +37,7 @@ export function useNetworkImports(networkId: string) {
   return useQuery({
     queryKey: ['networks', networkId, 'imports'],
     queryFn: () => listNetworkImports(networkId),
+    retry: false,
     enabled: Boolean(networkId),
 
     refetchInterval: (query) => {
@@ -62,6 +66,7 @@ export function useUploadNetworkArchive(
   ];
 
   return useMutation({
+    mutationKey: networkUploadKey(networkId),
     mutationFn: (file: File) =>
       uploadNetworkArchive(networkId, file),
 

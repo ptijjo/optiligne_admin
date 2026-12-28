@@ -95,11 +95,12 @@ function renderNetworkList() {
 beforeAll(() => server.listen());
 
 beforeEach(() => {
+    const rights = { canRead: true, canEdit: true, canPublish: false, canManageEditorGrants: false };
     server.use(
-        http.get(
-            `${API}/admin/networks/:networkId/imports`,
-            () => jsonOk([]),
-        ),
+        http.get(`${API}/admin/networks/network-casas/permissions`, () => jsonOk(rights)),
+        http.get(`${API}/admin/networks/network-forbus/permissions`, () => jsonOk(rights)),
+        http.get(`${API}/admin/networks/network-casas/imports`, () => jsonOk([])),
+        http.get(`${API}/admin/networks/network-forbus/imports`, () => jsonOk([])),
     );
 });
 

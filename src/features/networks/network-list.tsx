@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Bus, Database } from 'lucide-react';
 import { NetworkImports } from '@/features/networks/network-imports';
+import { PublicationDashboard } from '@/features/networks/publication-dashboard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -260,6 +261,13 @@ export function NetworkList() {
           </button>
         ))}
       </div>
+
+      {selected && (
+        <PublicationDashboard
+          networkId={selected.id}
+          networkName={selected.name}
+        />
+      )}
 
       {selected && (
         <NetworkImports

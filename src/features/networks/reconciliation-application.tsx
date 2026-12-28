@@ -51,6 +51,7 @@ export function ReconciliationApplication({
   const queryClient = useQueryClient();
 
   const prepare = useMutation({
+    mutationKey: ['networks', report.networkId, 'reconciliation-write', report.id, 'prepare'],
     mutationFn: () =>
       prepareReconciliationApplication(
         report.networkId,
@@ -62,6 +63,7 @@ export function ReconciliationApplication({
   });
 
   const apply = useMutation({
+    mutationKey: ['networks', report.networkId, 'reconciliation-write', report.id, 'apply'],
     mutationFn: (
       expectedDecisions: ExpectedReconciliationDecision[],
     ) =>

@@ -29,6 +29,7 @@ type Props = {
     networkId: string;
     runId: string;
     active: boolean;
+    canEdit?: boolean;
   };
 
 const statusLabels: Record<
@@ -276,7 +277,7 @@ function ReconciliationItemCard({
         </div>
           )}
 
-          <ReconciliationDecision
+          {!readOnly && <ReconciliationDecision
   key={`${item.id}:${item.decision?.revision ?? 0}`}
   item={item}
   networkId={networkId}
@@ -284,7 +285,7 @@ function ReconciliationItemCard({
   targetVersionId={targetVersionId}
   readOnly={readOnly}
   disabled={disabled}
-/>
+/>}
     </article>
   );
 }
@@ -293,6 +294,7 @@ export function ReconciliationDetails({
   networkId,
     runId,
     active,
+    canEdit = false,
 }: Props) {
   const [offset, setOffset] = useState(0);
 
@@ -314,6 +316,7 @@ export function ReconciliationDetails({
       ),
 
     enabled: Boolean(networkId && runId),
+    retry: false,
   });
 
   const report = details.data?.run;
@@ -363,7 +366,7 @@ export function ReconciliationDetails({
     runId={runId}
     targetVersionId={report.targetVersionId}
     readOnly={
-      active ||
+      !canEdit || active ||
       Boolean(report.appliedAt) ||
       details.isError
     }

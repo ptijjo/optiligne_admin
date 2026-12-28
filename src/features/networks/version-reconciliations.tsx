@@ -38,6 +38,7 @@ type Props = {
   networkId: string;
   versionId: string;
   active: boolean;
+  canEdit?: boolean;
 };
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
@@ -45,9 +46,11 @@ const numberFormatter = new Intl.NumberFormat('fr-FR');
 function ReportCard({
     report,
     active,
+    canEdit,
   }: {
     report: ReconciliationRun;
     active: boolean;
+    canEdit: boolean;
   }) {
     const [expanded, setExpanded] = useState(false);
 
@@ -163,13 +166,14 @@ function ReportCard({
     networkId={report.networkId}
     runId={report.id}
     active={active}
+    canEdit={canEdit}
   />
           )}
 
-          <ReconciliationApplication
+          {canEdit && <ReconciliationApplication
   report={report}
   active={active}
-/>
+/>}
     </article>
   );
 }
@@ -178,6 +182,7 @@ export function VersionReconciliations({
   networkId,
   versionId,
   active,
+  canEdit = false,
 }: Props) {
   const [offset, setOffset] = useState(0);
 
@@ -201,9 +206,11 @@ export function VersionReconciliations({
       ),
 
     enabled: Boolean(networkId && versionId),
+    retry: false,
   });
 
   const create = useMutation({
+    mutationKey: ['networks', networkId, 'reconciliation-write', versionId, 'create'],
     mutationFn: () =>
       createReconciliation(
         networkId,
@@ -239,7 +246,7 @@ export function VersionReconciliations({
           </p>
         </div>
 
-        {!active && (
+        {canEdit && !active && (
           <Button
             type="button"
             disabled={create.isPending}
@@ -313,6 +320,7 @@ export function VersionReconciliations({
           key={report.id}
           report={report}
           active={active}
+          canEdit={canEdit}
         />
       ))}
 

@@ -83,6 +83,7 @@ import {
     return render(
       <QueryClientProvider client={client}>
         <VersionReconciliations
+          canEdit={true}
           networkId="network-casas"
           versionId="version-1"
           active={active}

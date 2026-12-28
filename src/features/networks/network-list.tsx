@@ -134,7 +134,8 @@ function VersionCard({
 {panel === 'reconciliation' && (
   <div className="px-4 sm:px-6">
     <VersionReconciliations
-      key={`${networkId}:${version.id}`}
+      canEdit={canEdit}
+      key={`${networkId}:${version.id}:${canEdit}`}
       networkId={networkId}
       versionId={version.id}
       active={version.active}

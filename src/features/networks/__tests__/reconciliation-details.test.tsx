@@ -107,6 +107,7 @@ import {
     return render(
       <QueryClientProvider client={client}>
         <ReconciliationDetails
+          canEdit={true}
           networkId="network-casas"
           runId="report-1"
           active={false}

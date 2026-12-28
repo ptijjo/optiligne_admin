@@ -82,6 +82,7 @@ export function ReconciliationDecision({
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
+    mutationKey: ['networks', networkId, 'reconciliation-write', runId, item.id, 'decision'],
     mutationFn: (request: ReconciliationDecisionRequest) =>
       recordReconciliationDecision(
         networkId,

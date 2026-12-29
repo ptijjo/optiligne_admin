@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/api/client';
+import { canActivatePublication } from '@/features/networks/publication-activation';
 import { PublicationDashboard } from '@/features/networks/publication-dashboard';
 import type { PublicationActivateRequest, PublicationBuild, PublicationEvent, PublicationPreflight, PublicationState } from '@/features/networks/publication-api';
 import { API, http, jsonError, jsonOk } from '@/test/msw/http';
@@ -189,8 +190,28 @@ describe('F2.7.6A — activation sécurisée', () => {
     expect(await within(statePanel).findByText('effective-old')).toBeInTheDocument();
   });
 
+  it.each([legacy, { ...active, globalActiveLegacyVersionId: 'legacy-1' }])(
+    'publie uniquement ce réseau sans retirer le GTFS historique (révision $revision)', async (state) => {
+      installRoutes(state);
+      const request = expected(state);
+      const send = vi.fn(async ({ request: req }: { request: Request }) => {
+        expect(await req.json()).toEqual(request);
+        return jsonOk(activationEvent(request), 201);
+      });
+      server.use(http.post(activatePath, send));
+      const user = await openBuilds();
+      const panel = await openActivation(user);
+      const form = await formFor(panel);
+      expect(within(form).getByText(/Publication progressive/)).toBeInTheDocument();
+      expect(within(form).queryByRole('checkbox', { name: legacyLabel })).not.toBeInTheDocument();
+      await fill(user, form);
+      await user.click(within(form).getByRole('button', { name: confirmLabel }));
+      expect(await within(panel).findByText('Activation enregistrée')).toBeInTheDocument();
+      expect(send).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it.each([
-    ['bascule', legacy, legacyLabel, { retireLegacyVersionId: 'legacy-1' }],
     ['reprise', recovery, resumeLabel, { resumeLegacyVersionId: 'legacy-1' }],
   ] as const)('exige une confirmation supplémentaire pour la %s historique globale', async (_label, state, extraLabel, special) => {
     installRoutes(state);
@@ -315,4 +336,10 @@ describe('F2.7.6A — activation sécurisée', () => {
     expect(await within(panel).findByText('Activation enregistrée')).toBeInTheDocument();
     expect(send).toHaveBeenCalledTimes(1);
   });
+});
+
+// A normal scoped publisher must not need global legacy management rights.
+it('autorise CASAS indépendamment du GTFS historique actif', () => {
+  expect(canActivatePublication(target, legacy, 'casas', false)).toBe(true);
+  expect(canActivatePublication(target, { ...legacy, globalActiveLegacyRetired: true }, 'casas', false)).toBe(false);
 });

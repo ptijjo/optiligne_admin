@@ -116,8 +116,10 @@ function PublicationStateDetails({ state }: { state: PublicationState }) {
           <p className="mt-2 text-xs text-muted-foreground">
             {state.globalActiveLegacyRetired
               ? 'Le mode historique de récupération est actif au niveau global.'
-              : 'L’exploitation historique est encore active au niveau global.'}{' '}
-            Cela ne signifie pas que ce réseau dispose d’une publication active.
+              : state.status === 'active'
+                ? 'La publication effective de ce réseau est prioritaire. Le GTFS historique reste utilisé pour les réseaux non publiés.'
+                : 'L’exploitation historique est encore active au niveau global.'}{' '}
+            {state.status !== 'active' && 'Cela ne signifie pas que ce réseau dispose d’une publication active.'}
           </p>
         </div>
       )}

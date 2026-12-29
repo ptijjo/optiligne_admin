@@ -21,7 +21,7 @@ type RecoveryRequest =
 
 function recoveryContext(operation: RecoveryOperation, build: PublicationBuild, state: PublicationState, networkCode?: string): RecoveryContext | null {
   if (state.networkId !== build.networkId || !state.enabled || state.status !== 'active' ||
-    !state.activeEffectiveVersionId || !state.latestEvent || state.globalActiveLegacyVersionId !== null ||
+    !state.activeEffectiveVersionId || !state.latestEvent || state.globalActiveLegacyRetired ||
     state.revision >= Number.MAX_SAFE_INTEGER || !build.everPublished || build.effectiveVersionId === build.sourceVersionId) return null;
 
   if (operation === 'rollback') {
@@ -31,7 +31,7 @@ function recoveryContext(operation: RecoveryOperation, build: PublicationBuild, 
   }
   // Emergency legacy recovery is only possible immediately after RGE's first historic cutover.
   const event = state.latestEvent;
-  if (networkCode !== 'rge' || state.revision !== 1 || event.action !== 'activated' ||
+  if (state.globalActiveLegacyVersionId !== null || networkCode !== 'rge' || state.revision !== 1 || event.action !== 'activated' ||
     event.previousVersionId !== null || !event.retiredLegacyVersionId || event.restoredLegacyVersionId !== null ||
     event.resumedLegacyVersionId !== null || !build.active || build.effectiveVersionId !== state.activeEffectiveVersionId ||
     build.effectiveVersionId !== event.effectiveVersionId || build.fingerprint !== event.fingerprint ||

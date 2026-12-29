@@ -180,10 +180,18 @@ describe('F2.7.6B — retour arrière et restauration historique', () => {
     expect(screen.queryByRole('button', { name: restoreLabel })).not.toBeInTheDocument();
   });
 
-  it('ne propose pas de bascule historique globale depuis un réseau autre que RGE', async () => {
+  it('propose la publication progressive de CASAS sans restauration historique globale', async () => {
     installRoutes({ ...unpublished, globalActiveLegacyVersionId: 'legacy-1' }, [{ ...target, everPublished: false }]);
     await openBuilds('casas');
-    expect(screen.queryByRole('button', { name: 'Activer la version' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Activer la version' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: restoreLabel })).not.toBeInTheDocument();
+  });
+
+  it('autorise le retour à une version effective pendant la coexistence historique', async () => {
+    installRoutes({ ...active, globalActiveLegacyVersionId: 'legacy-1' });
+    await openBuilds();
+    expect(await screen.findByRole('button', { name: rollbackLabel })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: restoreLabel })).not.toBeInTheDocument();
   });
 
   it('refuse la confirmation si la cible de retour est devenue active depuis la sélection', async () => {

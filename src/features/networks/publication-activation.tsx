@@ -39,10 +39,8 @@ function activationContext(build: PublicationBuild, state: PublicationState, net
   }
   // A retired legacy feed is active only during global emergency recovery. Another network cannot take it over.
   if (state.globalActiveLegacyRetired) return null;
-  if (state.globalActiveLegacyVersionId) {
-    if (!canManageLegacy || networkCode !== 'rge' || state.status !== 'unpublished' || state.revision !== 0) return null;
-    return { ...context, retireLegacyVersionId: state.globalActiveLegacyVersionId };
-  }
+  // Ordinary activation only replaces this network. Never implicitly retire
+  // the global legacy feed, including during RGE's first publication.
   return context;
 }
 
@@ -102,6 +100,12 @@ function ActivationConfirmation({ build, check, busy, onCancel, onConfirm }: Con
               {issue.code === 'stop_distance_warning' ? 'Distances arrêt-tracé au-delà du seuil d’avertissement' : issue.code} : {issue.count}
             </li>)}
           </ul>
+        </AlertDescription></Alert>
+      )}
+      {check.state.globalActiveLegacyVersionId && !legacyTarget && (
+        <Alert><AlertDescription>
+          Publication progressive : la version historique reste active pour les réseaux non publiés.
+          Seules les lignes de ce réseau sont remplacées.
         </AlertDescription></Alert>
       )}
       {legacyTarget && (

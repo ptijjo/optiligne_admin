@@ -141,8 +141,9 @@ export const publicationStateSchema = z.object({
       event.action === 'legacy_restored' &&
       event.restoredLegacyVersionId === value.globalActiveLegacyVersionId;
   }
-  return value.globalActiveLegacyVersionId === null &&
+  return !value.globalActiveLegacyRetired &&
     event.action !== 'legacy_restored' &&
+    (value.globalActiveLegacyVersionId === null || (event.retiredLegacyVersionId === null && event.resumedLegacyVersionId === null)) &&
     value.activeEffectiveVersionId === event.effectiveVersionId;
 }, 'État de publication incohérent.');
 

@@ -189,8 +189,13 @@ describe('F2.7.8b — habilitations effectives des publications', () => {
     expect(routes.readPermissions).toHaveBeenCalledTimes(1);
   });
 
+  it('autorise la publication progressive au publisher sans droit historique global', async () => {
+    installRoutes(publisher, legacyActive, [target]);
+    await openBuilds();
+    expect(await screen.findByRole('button', { name: 'Activer la version' })).toBeInTheDocument();
+  });
+
   it.each([
-    ['bascule initiale', legacyActive, [target], 'Activer la version'],
     ['reprise après récupération', recovery, [target], 'Activer la version'],
     ['restauration historique', cutover, [current], 'Restaurer la version historique'],
   ] as const)('masque la commande globale (%s) au publisher', async (_title, state, builds, label) => {
@@ -200,7 +205,7 @@ describe('F2.7.8b — habilitations effectives des publications', () => {
   });
 
   it.each([
-    ['bascule initiale', legacyActive, [target], 'Activer la version'],
+    ['publication progressive', legacyActive, [target], 'Activer la version'],
     ['reprise après récupération', recovery, [target], 'Activer la version'],
     ['restauration historique', cutover, [current], 'Restaurer la version historique'],
   ] as const)('conserve la commande globale (%s) pour le superadmin', async (_title, state, builds, label) => {

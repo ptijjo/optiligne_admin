@@ -266,6 +266,13 @@ describe('publication-api', () => {
     }).success).toBe(true);
   });
 
+  it('accepte la coexistence effective / historique non retiré', () => {
+    const mixed = { ...active, globalActiveLegacyVersionId: 'legacy',
+      latestEvent: { ...active.latestEvent!, retiredLegacyVersionId: null } };
+    expect(publicationStateSchema.safeParse(mixed).success).toBe(true);
+    expect(publicationStateSchema.safeParse({ ...mixed, globalActiveLegacyRetired: true }).success).toBe(false);
+  });
+
   it('refuse un état actif incompatible avec son historique', () => {
     expect(publicationStateSchema.safeParse({ ...active, revision: 2 }).success).toBe(false);
     expect(publicationStateSchema.safeParse({ ...active, activeEffectiveVersionId: 'wrong' }).success).toBe(false);

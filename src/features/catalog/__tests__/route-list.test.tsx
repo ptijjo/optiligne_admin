@@ -66,6 +66,31 @@ describe('RouteList — dashboard périmètre', () => {
     );
   });
 
+  it('recherche par numéro ou destination', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(`${API}/catalog/routes`, () => jsonOk(routesA)));
+    renderList('OP-A', 'DEP-1');
+    expect(await screen.findByText('57R004')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Rechercher une ligne' }), 'creutzwald');
+    expect(screen.getByText('57R004')).toBeInTheDocument();
+    expect(screen.queryByText('57ECR00')).not.toBeInTheDocument();
+    expect(screen.queryByText('57SAV34')).not.toBeInTheDocument();
+  });
+
+  it('garde les quatre filtres de type accessibles dans la liste', async () => {
+    server.use(http.get(`${API}/catalog/routes`, () => jsonOk(routesA)));
+    renderList('OP-A', 'DEP-1');
+    await screen.findByText('57R004');
+
+    const filters = screen.getByRole('tablist', { name: 'Type de ligne' });
+    expect(filters).toHaveClass('overflow-x-auto');
+    expect(screen.getByRole('tab', { name: /Toutes/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Régulières/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Scolaires/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Associées/ })).toBeInTheDocument();
+  });
+
   it('filtre le catalogue par réseau RGE / CASAS / CASC / Forbus', async () => {
     const user = userEvent.setup();
     server.use(

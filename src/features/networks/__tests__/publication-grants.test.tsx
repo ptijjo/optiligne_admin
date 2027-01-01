@@ -107,6 +107,9 @@ describe('F2.7.8c — gestion des habilitations de publication', () => {
     const panel = await screen.findByRole('region', { name: 'Habilitations de publication' });
     expect(await within(panel).findByText(granted.email)).toBeInTheDocument();
     expect(within(panel).getByText(granted.adminUserId)).toBeInTheDocument();
+    expect(within(panel).getByText('Compte habilité sur ce réseau')).toBeInTheDocument();
+    expect(within(panel).getByRole('listitem', { name: granted.adminUserId }))
+      .toHaveClass('border-l-4', 'border-l-primary');
     expect(reads).toHaveBeenCalledTimes(1);
     expect(within(panel).queryByRole('combobox', { name: /rôle/i })).not.toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: /attribuer.*superadmin/i })).not.toBeInTheDocument();
@@ -171,6 +174,17 @@ describe('F2.7.8c — gestion des habilitations de publication', () => {
     await user.click(confirmation);
     expect(submit).toBeEnabled();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('garde la confirmation et les actions lisibles sur mobile', async () => {
+    installRoutes();
+    const { user, panel } = await openGrants();
+    const form = await grantForm(user, panel);
+    expect(form).toHaveClass('p-4');
+    expect(within(form).getByRole('checkbox', { name: grantConfirm }).parentElement)
+      .toHaveClass('items-start');
+    expect(within(form).getByRole('button', { name: 'Confirmer l’attribution' }))
+      .toHaveClass('w-full', 'sm:w-auto');
   });
 
   it('attribue uniquement le droit réseau demandé, puis relit la liste', async () => {

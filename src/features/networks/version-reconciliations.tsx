@@ -114,13 +114,13 @@ function ReportCard({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className="rounded-lg bg-muted/50 p-3"
+            className="min-w-0 rounded-lg border bg-muted/30 p-3"
           >
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               {stat.label}
             </p>
 
@@ -153,6 +153,7 @@ function ReportCard({
   type="button"
   variant="outline"
   size="sm"
+  className="w-full sm:w-auto"
   aria-expanded={expanded}
   onClick={() => setExpanded(!expanded)}
 >
@@ -325,7 +326,7 @@ export function VersionReconciliations({
       ))}
 
       {(offset > 0 || reports.data?.hasMore) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
           <Button
             type="button"
             variant="outline"

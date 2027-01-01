@@ -36,7 +36,7 @@ function AssignmentCard({
 
   return (
     <article className="space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div className="flex min-w-0 items-start gap-3">
           {assignment.routeShortName && (
             <span className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-sm font-semibold text-primary-foreground">
@@ -45,6 +45,9 @@ function AssignmentCard({
           )}
 
           <div className="min-w-0">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Ligne
+            </p>
             <h4 className="break-all text-sm font-semibold">
               {assignment.routeLongName || assignment.routeId}
             </h4>
@@ -69,8 +72,8 @@ function AssignmentCard({
         </Badge>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
+      <div data-assignment-summary className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/30 p-3">
           <Building2 className="size-4 shrink-0 text-muted-foreground" />
 
           <div className="min-w-0">
@@ -86,7 +89,7 @@ function AssignmentCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
+        <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/30 p-3">
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
 
           <div className="min-w-0">
@@ -283,11 +286,12 @@ function AssignmentList({
                     }}
                   />
                 ) : (
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="w-full sm:w-auto"
                         aria-expanded={historyId === assignment.id}
                         disabled={editing || showCreate}
                         onClick={() =>
@@ -310,11 +314,7 @@ function AssignmentList({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={
-                          assignment.revokedAt == null
-                            ? 'text-destructive'
-                            : ''
-                        }
+                        className={assignment.revokedAt == null ? 'w-full text-destructive sm:w-auto' : 'w-full sm:w-auto'}
                         disabled={
                           editing ||
                           showCreate ||
@@ -349,7 +349,7 @@ function AssignmentList({
         </>
       )}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
         <Button
           type="button"
           variant="outline"
@@ -370,7 +370,7 @@ function AssignmentList({
           Précédent
         </Button>
 
-        <span className="text-xs text-muted-foreground">
+        <span className="order-first self-center text-xs text-muted-foreground sm:order-none">
           Page {Math.floor(offset / ASSIGNMENT_PAGE_SIZE) + 1}
         </span>
 

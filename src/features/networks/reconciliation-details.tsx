@@ -113,8 +113,8 @@ function PositionCard({
     <div
       className={
         highlighted
-          ? 'rounded-lg border border-primary/30 bg-primary/5 p-3'
-          : 'rounded-lg bg-muted/50 p-3'
+          ? 'rounded-lg border-l-4 border-primary bg-primary/5 p-3 shadow-sm'
+          : 'rounded-lg border-l-4 border-slate-300 bg-muted/50 p-3 dark:border-slate-600'
       }
     >
       <p className="mb-2 text-xs font-medium text-muted-foreground">
@@ -200,7 +200,7 @@ function ReconciliationItemCard({
         <StatusBadge status={item.status} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div aria-label="Comparaison des positions" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PositionCard
           label="Ancienne position officielle"
           position={item.base}

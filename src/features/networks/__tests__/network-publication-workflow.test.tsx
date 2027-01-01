@@ -146,8 +146,8 @@ function networkCard() {
 }
 
 function versionHeader(id: string) {
-  // VersionCard places the title and active/inactive badge in the same header.
-  const header = screen.getByText(`Version ${id}`).parentElement;
+  // The card header groups the title block and its status badge.
+  const header = screen.getByText(`Version ${id}`).parentElement?.parentElement;
   if (!header) throw new Error(`Version header missing: ${id}`);
   return within(header);
 }
@@ -195,7 +195,7 @@ describe('F2.7.10c — cohérence du parcours de publication dans Réseaux', () 
     expect(await screen.findByText('Nouvelle version importée.')).toBeInTheDocument();
     expect(upload).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Version source-1')).toBeInTheDocument();
-    expect(await networkCard().findByText('1 version(s)')).toBeInTheDocument();
+    expect(await screen.getByRole('button', { name: /^Grand Est/ })).toHaveTextContent('1 version');
 
     // The publication dashboard is still mounted: no tab change, focus
     // change, manual refresh or direct client cache manipulation.
@@ -230,7 +230,7 @@ describe('F2.7.10c — cohérence du parcours de publication dans Réseaux', () 
 
     const { user, dashboard } = await openWorkflow();
     await screen.findByText('Version source-1');
-    expect(networkCard().getByText('1 version(s)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Grand Est/ })).toHaveTextContent('1 version');
     await user.click(await within(dashboard).findByRole('button', { name: 'Classifier la source' }));
     await within(dashboard).findByText('Somme de contrôle consultée');
     await user.click(within(dashboard).getByRole('radio', { name: /Source officielle vérifiée/ }));
@@ -254,8 +254,8 @@ describe('F2.7.10c — cohérence du parcours de publication dans Réseaux', () 
     expect(within(dashboard).getByText('Non publié')).toBeInTheDocument();
 
     expect(await screen.findByText('Version effective-1')).toBeInTheDocument();
-    expect(versionHeader('effective-1').getByText('Inactive')).toBeInTheDocument();
-    expect(await networkCard().findByText('2 version(s)')).toBeInTheDocument();
+    expect(versionHeader('effective-1').getByText('Historique')).toBeInTheDocument();
+    expect(await screen.getByRole('button', { name: /^Grand Est/ })).toHaveTextContent('2 versions');
     expect(networkCard().getByText('Aucune version active')).toBeInTheDocument();
   }, 15_000);
 
@@ -332,8 +332,8 @@ describe('F2.7.10c — cohérence du parcours de publication dans Réseaux', () 
         expect(buildRow(active.effectiveVersionId).getByText('Active')).toBeInTheDocument();
         expect(buildRow(inactive.effectiveVersionId).queryByText('Active')).not.toBeInTheDocument();
       });
-      expect(await versionHeader(active.effectiveVersionId).findByText('Active')).toBeInTheDocument();
-      expect(versionHeader(inactive.effectiveVersionId).getByText('Inactive')).toBeInTheDocument();
+      expect(await versionHeader(active.effectiveVersionId).findByText('Version active')).toBeInTheDocument();
+      expect(versionHeader(inactive.effectiveVersionId).getByText('Historique')).toBeInTheDocument();
       expect(await networkCard().findByText('Version active', { exact: true })).toBeInTheDocument();
     }
 

@@ -130,6 +130,7 @@ describe('NetworkList', () => {
         expect(
             await screen.findByRole('button', { name: /CASAS/ }),
         ).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Réseaux disponibles' })).toBeInTheDocument();
 
         expect(
             screen.getByRole('button', { name: /Forbus/ }),
@@ -138,9 +139,27 @@ describe('NetworkList', () => {
         expect(
             await screen.findByText('Version 20260101'),
         ).toBeInTheDocument();
+        expect(screen.getByText('Historique')).toBeInTheDocument();
 
         expect(screen.getByText('765')).toBeInTheDocument();
         expect(screen.getByText('62')).toBeInTheDocument();
+    });
+
+    it('distingue la version active de l’historique', async () => {
+        server.use(
+            http.get(`${API}/admin/networks`, () => jsonOk([
+                { ...networkData[0], active_version_id: 'casas-v1' },
+            ])),
+            http.get(`${API}/admin/networks/network-casas/versions`, () =>
+                jsonOk([{ ...casasVersion, active: true }]),
+            ),
+        );
+
+        renderNetworkList();
+
+        expect(await screen.findByText('Version 20260101')).toBeInTheDocument();
+        expect(screen.getAllByText('Version active')).toHaveLength(2);
+        expect(screen.queryByText('Historique')).not.toBeInTheDocument();
     });
 
     it('change de réseau et signale les tracés manquants', async () => {
@@ -256,6 +275,7 @@ describe('NetworkList', () => {
         expect(
             screen.getByText('En cours'),
         ).toBeInTheDocument();
+        expect(screen.getByText('casas.zip').parentElement?.parentElement).toHaveClass('grid-cols-[auto_minmax(0,1fr)]');
 
         expect(
             screen.getByRole('button', {

@@ -1,9 +1,10 @@
 'use client';
 
 import type { EditorStop, LineString, Waypoint } from '@/features/editor/schemas';
-import { isNearShape } from '@/features/editor/shape-edit';
+import { bindShapePointerDrawing, getInitialMapCoordinates, observeMapSize } from '@/features/editor/map-interactions';
 import L from 'leaflet';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { LatLngTuple } from 'leaflet';
+import { useEffect, useRef, useState } from 'react';
 import { Marker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -94,82 +95,24 @@ function ShapeStroke({
   onPin: (lat: number, lng: number) => void;
 }) {
   const map = useMap();
-  const drawing = useRef(false);
-  const samples = useRef<number[][]>([]);
   const [preview, setPreview] = useState<[number, number][]>([]);
 
   useEffect(() => {
     const el = map.getContainer();
     el.style.cursor = enabled ? 'crosshair' : '';
+    const unbind = bindShapePointerDrawing(
+      map,
+      shape,
+      enabled,
+      onRedraw,
+      onPin,
+      setPreview,
+    );
     return () => {
       el.style.cursor = '';
-      if (drawing.current) {
-        drawing.current = false;
-        map.dragging.enable();
-        samples.current = [];
-      }
+      unbind();
     };
-  }, [enabled, map]);
-
-  const finish = useCallback(() => {
-    if (!drawing.current) {
-      return;
-    }
-    drawing.current = false;
-    map.dragging.enable();
-    const stroke = samples.current;
-    samples.current = [];
-    setPreview([]);
-    if (stroke.length < 2) {
-      return;
-    }
-    const first = stroke[0];
-    const last = stroke[stroke.length - 1];
-    const dx = last[0] - first[0];
-    const dy = last[1] - first[1];
-    if (stroke.length >= 4 || dx * dx + dy * dy > 1e-8) {
-      onRedraw(stroke);
-      return;
-    }
-    onPin(first[1], first[0]);
-  }, [map, onPin, onRedraw]);
-
-  useEffect(() => {
-    const onUp = () => finish();
-    window.addEventListener('mouseup', onUp);
-    return () => window.removeEventListener('mouseup', onUp);
-  }, [finish]);
-
-  useMapEvents({
-    mousedown(e) {
-      if (!enabled || e.originalEvent.button !== 0) {
-        return;
-      }
-      if (!isNearShape(shape, e.latlng.lat, e.latlng.lng)) {
-        return;
-      }
-      drawing.current = true;
-      samples.current = [[e.latlng.lng, e.latlng.lat]];
-      map.dragging.disable();
-      L.DomEvent.preventDefault(e.originalEvent);
-    },
-    mousemove(e) {
-      if (!drawing.current) {
-        return;
-      }
-      const last = samples.current[samples.current.length - 1];
-      const dx = e.latlng.lng - last[0];
-      const dy = e.latlng.lat - last[1];
-      if (dx * dx + dy * dy < 1.6e-9) {
-        return;
-      }
-      samples.current.push([e.latlng.lng, e.latlng.lat]);
-      setPreview(samples.current.map(([lng, lat]) => [lat, lng] as [number, number]));
-    },
-    mouseup() {
-      finish();
-    },
-  });
+  }, [enabled, map, onPin, onRedraw, shape]);
 
   if (preview.length < 2) {
     return null;
@@ -182,18 +125,11 @@ function ShapeStroke({
   );
 }
 
-function FitMap() {
+function FitMap({ coordinates, fallbackCenter }: { coordinates: LatLngTuple[]; fallbackCenter: LatLngTuple }) {
   const map = useMap();
+  const initialView = useRef({ coordinates, fallbackCenter });
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 80);
-    const onResize = () => map.invalidateSize();
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.clearTimeout(id);
-      window.removeEventListener('resize', onResize);
-    };
+    return observeMapSize(map, initialView.current.coordinates, initialView.current.fallbackCenter);
   }, [map]);
   return null;
 }
@@ -232,6 +168,7 @@ lockedStopIds = [],
   onShapeRedraw,
 }: Props) {
   const positions = shape.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
+  const initialCoordinates = getInitialMapCoordinates(shape, stops);
   const center = stops[0]
     ? ([stops[0].lat, stops[0].lng] as [number, number])
     : ([49.12, 6.18] as [number, number]);
@@ -244,7 +181,7 @@ lockedStopIds = [],
       className="h-full w-full rounded-xl"
       scrollWheelZoom
     >
-      <FitMap />
+      <FitMap coordinates={initialCoordinates} fallbackCenter={center} />
       <MapBusyCursor busy={mapBusy || editShapeMode} />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

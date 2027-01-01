@@ -24,8 +24,8 @@ function HomeInner() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 overflow-auto px-3 py-5 sm:px-6 sm:py-7">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+    <main className="w-full flex-1 overflow-auto px-3 py-5 sm:px-6 sm:py-7 xl:px-8">
+      <div className="mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Lignes
@@ -35,17 +35,17 @@ function HomeInner() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
           <Link
             href="/networks"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-primary px-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-primary px-2.5 text-center text-xs font-medium leading-tight text-primary transition-colors hover:bg-primary/10 sm:px-3.5 sm:text-sm"
           >
             Gérer les réseaux
           </Link>
 
           <Link
             href={newRouteHref(sector)}
-            className="inline-flex h-10 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:bg-primary/90 active:scale-[0.98]"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-2.5 text-center text-xs font-medium leading-tight text-primary-foreground shadow-sm transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:bg-primary/90 active:scale-[0.98] sm:px-3.5 sm:text-sm"
           >
             Nouvelle ligne
           </Link>

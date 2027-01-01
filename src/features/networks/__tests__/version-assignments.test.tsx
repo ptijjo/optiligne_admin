@@ -111,6 +111,9 @@ describe('VersionAssignments', () => {
 
     expect(screen.getByText('Transavold')).toBeInTheDocument();
     expect(screen.getByText('FLUO 57')).toBeInTheDocument();
+    expect(screen.getByText('Ligne', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Transporteur')).toBeInTheDocument();
+    expect(screen.getByText('Dépôt')).toBeInTheDocument();
     expect(screen.getByText('Affectée')).toBeInTheDocument();
 
     expect(listAssignments).toHaveBeenCalledWith(
@@ -118,6 +121,15 @@ describe('VersionAssignments', () => {
       'version-1',
       0,
     );
+  });
+
+  it('adapte les associations et les actions aux petits écrans', async () => {
+    renderAssignments();
+
+    const lineLabel = await screen.findByText('Ligne', { selector: 'p' });
+    const associations = lineLabel.closest('article')?.querySelector('[data-assignment-summary]');
+    expect(associations).toHaveClass('grid-cols-1', 'sm:grid-cols-2');
+    expect(screen.getByRole('button', { name: 'Historique' })).toHaveClass('w-full', 'sm:w-auto');
   });
 
   it('affiche une affectation révoquée', async () => {

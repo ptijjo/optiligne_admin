@@ -121,35 +121,35 @@ function JobStatus({
 
 function ImportJobRow({ job }: { job: ImportJob }) {
   return (
-    <div className="rounded-lg border p-4">
-      <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-muted p-3">
-          <FileArchive className="size-5 text-muted-foreground" />
-        </div>
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-card p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:p-4">
+      <div className="flex size-10 items-center justify-center rounded-lg bg-secondary text-secondary-foreground sm:size-11">
+        <FileArchive aria-hidden="true" className="size-5" />
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <p className="break-all font-medium">
-            {job.archive_name}
-          </p>
+      <div className="min-w-0 self-center">
+        <p className="break-all font-semibold">
+          {job.archive_name}
+        </p>
 
-          <p className="mt-1 text-xs text-muted-foreground">
-            {formatBytes(job.archive_bytes)}
-            {' · '}
-            {new Date(job.created_at).toLocaleString('fr-FR')}
-          </p>
-        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {formatBytes(job.archive_bytes)}
+          {' · '}
+          {new Date(job.created_at).toLocaleString('fr-FR')}
+        </p>
+      </div>
 
+      <div className="col-start-2 justify-self-start sm:col-auto sm:justify-self-end">
         <JobStatus status={job.status} />
       </div>
 
       {job.status === 'running' && (
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="col-span-2 mt-1 text-sm text-muted-foreground sm:col-span-3">
           Traitement des données GTFS en cours…
         </p>
       )}
 
       {job.status === 'succeeded' && (
-        <p className="mt-3 text-sm text-emerald-600 dark:text-emerald-400">
+        <p className="col-span-2 mt-1 text-sm text-emerald-600 dark:text-emerald-400 sm:col-span-3">
           {job.created_new
             ? 'Nouvelle version importée.'
             : 'Version déjà présente dans le catalogue.'}
@@ -157,7 +157,7 @@ function ImportJobRow({ job }: { job: ImportJob }) {
       )}
 
       {job.status === 'failed' && (
-        <p className="mt-3 text-sm text-destructive">
+        <p className="col-span-2 mt-1 text-sm text-destructive sm:col-span-3">
           {errorLabels[job.error_code] ??
             "Impossible de terminer l'import."}
         </p>

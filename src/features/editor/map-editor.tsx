@@ -30,6 +30,7 @@ import { insertStopAfter, newStopId, removeStop } from '@/features/editor/stop-e
 import { consecutiveAfterStopId, nextStopName, stopName, waypointOnSegment } from '@/features/editor/waypoints';
 import { formatDeparture, parseDeparture } from '@/lib/format-departure';
 import { cn } from '@/lib/utils';
+import { Check, CircleAlert, Move, Pencil, Plus, Route as RouteIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -133,7 +134,10 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
   const { patch, patchType, recalc, match, save, patchTimes } = mutations;
   const [routeKind, setRouteKind] = useState<RouteKind>(() => classifyRoute(data.routeType));
   const [stops, setStops] = useState<EditorStop[]>(data.stops);
+  const [savedStops, setSavedStops] = useState<EditorStop[]>(data.stops);
+  const [savedShape, setSavedShape] = useState<LineString>(data.shape);
   const [timeSecs, setTimeSecs] = useState<Record<string, number>>(() => timesFromCatalog(stopTimes));
+  const [savedTimes, setSavedTimes] = useState<Record<string, number>>(() => timesFromCatalog(stopTimes));
   // Ne pas écraser une saisie locale si le catalogue arrive après le draft (même course).
   const timesSyncedForTrip = useRef('');
   useEffect(() => {
@@ -144,9 +148,12 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
       return;
     }
     timesSyncedForTrip.current = data.tripId;
-    setTimeSecs(timesFromCatalog(stopTimes));
+    const syncedTimes = timesFromCatalog(stopTimes);
+    setTimeSecs(syncedTimes);
+    setSavedTimes(syncedTimes);
   }, [stopTimes, data.tripId]);
   const canEditTimes = Boolean(stopTimes && stopTimes.length >= 2);
+  const timesDirty = Object.keys({ ...savedTimes, ...timeSecs }).some((stopId) => savedTimes[stopId] !== timeSecs[stopId]);
   const saveStopTimes = async () => {
     if (!stopTimes || stopTimes.length < 2) {
       return;
@@ -169,12 +176,14 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
     }
     try {
       const out = await patchTimes.mutateAsync({ tripId: data.tripId, stops: patches });
+      setSavedTimes(Object.fromEntries(patches.map((item) => [item.stopId, item.departureSec])));
       toast.success(out.message);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : 'Impossible d’enregistrer les horaires.');
     }
   };
   const [shape, setShape] = useState<LineString>(data.shape);
+  const routeDirty = JSON.stringify(stops) !== JSON.stringify(savedStops) || JSON.stringify(shape) !== JSON.stringify(savedShape);
   const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
   const [pickSegment, setPickSegment] = useState(false);
   const [fromStopId, setFromStopId] = useState('');
@@ -350,16 +359,16 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
     setAddStopMode(true);
   };
 
-  const tools: { id: EditorTool; label: string }[] = [
-    { id: 'move', label: 'Déplacer' },
-    { id: 'detour', label: 'Détour' },
-    { id: 'draw', label: 'Tracer' },
-    { id: 'addStop', label: 'Ajouter' },
+  const tools: { id: EditorTool; label: string; icon: typeof Move }[] = [
+    { id: 'move', label: 'Déplacer', icon: Move },
+    { id: 'detour', label: 'Détour', icon: RouteIcon },
+    { id: 'draw', label: 'Tracer', icon: Pencil },
+    { id: 'addStop', label: 'Ajouter', icon: Plus },
   ];
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:overflow-hidden">
-      <div className="relative h-[min(55dvh,24rem)] shrink-0 overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm sm:h-[min(60dvh,28rem)] lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="relative h-[min(44dvh,22rem)] shrink-0 overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm md:h-[min(48dvh,25rem)] lg:h-auto lg:min-h-0 lg:flex-1">
         <div className="absolute inset-0">
         <MapCanvas
           shape={shape}
@@ -398,19 +407,32 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
         />
         </div>
       </div>
-      <aside className="flex flex-col gap-3 pb-6 lg:min-h-0 lg:overflow-y-auto lg:pb-0" aria-label="Arrêts et actions">
-        <div className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-sm">
-          <div>
-            <p className="font-mono text-sm font-semibold tracking-tight">{data.shortName}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{data.longName}</p>
+      <aside className="flex flex-col gap-3 pb-6 lg:min-h-0 lg:overflow-y-auto lg:pb-0" aria-label="Panneau d’édition">
+        <section className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-sm" aria-label="Informations du parcours">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-sm font-semibold tracking-tight">{data.shortName}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{data.longName}</p>
+            </div>
+            <span
+              role="status"
+              aria-label="État du parcours"
+              className={cn(
+                'inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[0.7rem] font-semibold',
+                routeDirty ? 'bg-amber-100 text-amber-900' : 'bg-primary/10 text-primary',
+              )}
+            >
+              {routeDirty ? <CircleAlert aria-hidden="true" className="size-3.5" /> : <Check aria-hidden="true" className="size-3.5" />}
+              {routeDirty ? 'Modifications à enregistrer' : 'Parcours enregistré'}
+            </span>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="route-kind" className="text-xs text-muted-foreground">
+            <Label htmlFor="route-kind" className="text-sm font-semibold text-foreground">
               Type de ligne
             </Label>
             <select
               id="route-kind"
-              className="flex h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
+              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
               value={routeKind}
               disabled={patchType.isPending}
               onChange={async (e) => {
@@ -437,17 +459,22 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                 </option>
               ))}
             </select>
+            <p className="text-xs text-muted-foreground" role="status" aria-label="Enregistrement du type de ligne">
+              {patchType.isPending ? 'Mise à jour du type…' : patchType.isError ? 'Échec de la mise à jour du type.' : 'Le type est enregistré dès sa modification.'}
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button
               type="button"
               size="lg"
-              className="h-10"
+              className="min-h-11"
               disabled={save.isPending}
               onClick={async () => {
                 try {
                   // 1. Persister le LineString affiché (après collage OSM si fait).
                   const out = await save.mutateAsync({ tripId: data.tripId, stops, shape });
+                  setSavedStops(stops);
+                  setSavedShape(shape);
                   // 2. Confirmation sync GTFS / mobile.
                   setPinned([]);
                   setEditShape(false);
@@ -458,16 +485,18 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                 }
               }}
             >
-              Enregistrer
+              Enregistrer le parcours
             </Button>
             <Button
               type="button"
               variant="outline"
               size="lg"
-              className="h-10"
+              className="min-h-11"
               onClick={() => {
                 setStops(data.stops);
                 setShape(data.shape);
+                setSavedStops(data.stops);
+                setSavedShape(data.shape);
                 setWaypoints([]);
                 setPinned([]);
                 setEditShape(false);
@@ -480,37 +509,40 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               Annuler
             </Button>
           </div>
-          <p className="text-[0.7rem] text-muted-foreground">Version feed : {data.feedVersion}</p>
-        </div>
-        <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">Outils carte</p>
+          <p className="text-xs text-muted-foreground">Version feed : {data.feedVersion}</p>
+        </section>
+        <section className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-3 shadow-sm" aria-labelledby="map-tools-heading">
+          <h2 id="map-tools-heading" className="text-sm font-semibold text-foreground">Outils de tracé</h2>
           <div
-            className="grid grid-cols-2 gap-1 rounded-lg bg-muted/70 p-1"
+            className="grid grid-cols-2 gap-1.5 rounded-lg bg-muted/70 p-1.5"
             role="toolbar"
             aria-label="Modes d’édition"
           >
             {tools.map((tool) => {
               const active = activeTool === tool.id;
+              const Icon = tool.icon;
               return (
                 <button
                   key={tool.id}
                   type="button"
                   aria-pressed={active}
                   className={cn(
-                    'rounded-md px-2 py-2 text-xs font-medium transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)]',
+                    'flex min-h-11 items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-card text-foreground shadow-sm'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                   onClick={() => setTool(active && tool.id !== 'move' ? 'move' : tool.id)}
                 >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
                   {tool.label}
                 </button>
               );
             })}
           </div>
           {activeTool === 'detour' ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/70 p-2.5">
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+              <h3 className="text-sm font-semibold">Créer un détour</h3>
               <p className="text-xs text-muted-foreground">
                 Choisissez deux arrêts qui se suivent (liste ou carte), puis cliquez la rue du détour.
               </p>
@@ -597,7 +629,8 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
             </div>
           ) : null}
           {activeTool === 'draw' ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/70 p-2.5">
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+              <h3 className="text-sm font-semibold">Modifier le tracé</h3>
               <p className="text-xs text-muted-foreground">
                 Glissez le tracé le long des rues, puis collez-le sur OSM.
               </p>
@@ -622,7 +655,8 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
             </div>
           ) : null}
           {activeTool === 'addStop' || pendingNewStop ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/70 p-2.5">
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+              <h3 className="text-sm font-semibold">Ajouter un arrêt</h3>
               <p className="text-xs text-muted-foreground">
                 {pendingNewStop ? 'Nommez le nouvel arrêt.' : 'Cliquez sur la carte pour placer l’arrêt.'}
               </p>
@@ -653,11 +687,11 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                     onChange={(e) => setNewStopName(e.target.value)}
                     placeholder="Ex. Collège Entrée Sud"
                   />
-                  <div className="flex gap-2">
-                    <Button type="button" size="lg" className="h-9" onClick={confirmNewStop}>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Button type="button" size="lg" className="min-h-10" onClick={confirmNewStop}>
                       Valider l’arrêt
                     </Button>
-                    <Button type="button" variant="ghost" size="lg" className="h-9" onClick={resetAddStop}>
+                    <Button type="button" variant="ghost" size="lg" className="min-h-10" onClick={resetAddStop}>
                       Annuler
                     </Button>
                   </div>
@@ -704,7 +738,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               </div>
             </div>
           ) : null}
-        </div>
+        </section>
         {waypoints.length > 0 ? (
           <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm">
             <p className="mb-2 text-sm font-medium">Points de passage (OSRM)</p>
@@ -751,21 +785,28 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
             </ul>
           </div>
         ) : null}
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm">
-          <div className="mb-3 flex items-start justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">Arrêts et horaires</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+        <section className="rounded-xl border border-border/80 bg-card p-3 shadow-sm" aria-labelledby="stops-times-heading">
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h2 id="stops-times-heading" className="text-base font-semibold">Arrêts et horaires</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {canEditTimes
-                  ? 'Changez l’heure dans le champ ci-dessous, puis Enregistrer les horaires.'
+                  ? 'Modifiez les horaires puis enregistrez-les pour cette course.'
                   : 'Horaires indisponibles pour cette course (rechargez la page).'}
+              </p>
+              <p
+                role="status"
+                aria-label="État des horaires"
+                className={cn('mt-2 text-xs font-medium', timesDirty ? 'text-amber-800' : 'text-primary')}
+              >
+                {canEditTimes ? (timesDirty ? 'Horaires à enregistrer' : 'Horaires enregistrés') : 'Horaires indisponibles'}
               </p>
             </div>
             {canEditTimes ? (
               <Button
                 type="button"
                 size="sm"
-                className="h-8 shrink-0"
+                className="min-h-10 w-full shrink-0 sm:w-auto"
                 disabled={patchTimes.isPending}
                 onClick={() => void saveStopTimes()}
               >
@@ -773,7 +814,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               </Button>
             ) : null}
           </div>
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-3" aria-label="Arrêts du parcours">
           {stops.map((stop, stopIndex) => {
             const timed =
               stopTimes?.find((item) => item.stopId === stop.stopId) ??
@@ -784,8 +825,13 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               ? (timeSecs[timeKey] ?? timed.departureSec ?? timed.arrivalSec)
               : timeSecs[timeKey];
             return (
-            <li key={`${stop.stopId}:${stop.sequence}`} className="rounded-lg border border-border/80 bg-background/60 p-2.5">
-              <p className="text-sm font-medium">{stop.name}</p>
+            <li key={`${stop.stopId}:${stop.sequence}`} className="rounded-lg border border-border/80 bg-background/60 p-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold tabular-nums text-secondary-foreground">
+                  {stop.sequence}
+                </span>
+                <p className="min-w-0 truncate text-sm font-semibold">{stop.name}</p>
+              </div>
               {canEditTimes && timed && sec !== undefined ? (
                   <div className="mt-2 flex flex-col gap-1 rounded-lg border border-primary/30 bg-primary/5 p-2">
                     <Label htmlFor={`time-${timeKey}`} className="text-xs font-medium text-foreground">
@@ -794,7 +840,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                     <Input
                       id={`time-${timeKey}`}
                       type="time"
-                      className="h-10 w-full max-w-[12rem] border-input bg-background font-mono text-base"
+                      className="h-11 w-full max-w-[12rem] border-input bg-background font-mono text-base"
                       aria-label={`Horaire ${stop.name}`}
                       value={formatDeparture(sec)}
                       onChange={(e) => {
@@ -814,6 +860,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                     id={`lat-${stop.stopId}`}
                     type="number"
                     step="0.000001"
+                    className="h-10 px-2 text-sm tabular-nums"
                     value={stop.lat}
                     onChange={(e) => onStopMove(stop.stopId, Number(e.target.value), stop.lng)}
                   />
@@ -824,6 +871,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                     id={`lng-${stop.stopId}`}
                     type="number"
                     step="0.000001"
+                    className="h-10 px-2 text-sm tabular-nums"
                     value={stop.lng}
                     onChange={(e) => onStopMove(stop.stopId, stop.lat, Number(e.target.value))}
                   />
@@ -832,11 +880,16 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               <Button
                 type="button"
                 variant="outline"
-                className="mt-2"
+                className="mt-3 min-h-10 w-full"
                 disabled={patch.isPending}
                 onClick={async () => {
                   try {
                     await patch.mutateAsync({ stopId: stop.stopId, lat: stop.lat, lng: stop.lng });
+                    setSavedStops((current) => current.map((savedStop) =>
+                      savedStop.stopId === stop.stopId
+                        ? { ...savedStop, lat: stop.lat, lng: stop.lng }
+                        : savedStop,
+                    ));
                     toast.success('Arrêt enregistré.');
                   } catch (err) {
                     toast.error(isApiError(err) ? err.message : 'Impossible d’enregistrer l’arrêt.');
@@ -848,7 +901,7 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
               <Button
                 type="button"
                 variant="ghost"
-                className="mt-1"
+                className="mt-1 min-h-10 w-full text-muted-foreground"
                 disabled={stops.length <= 2}
                 onClick={() => {
                   const next = removeStop(stops, stop.stopId);
@@ -860,13 +913,13 @@ function MapEditorSession({ data, mutations, stopTimes }: SessionProps) {
                   toast.success('Arrêt retiré du parcours (non enregistré).');
                 }}
               >
-                Supprimer du parcours
+                Retirer du parcours
               </Button>
             </li>
             );
           })}
           </ol>
-        </div>
+        </section>
       </aside>
     </div>
   );

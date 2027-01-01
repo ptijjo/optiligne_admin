@@ -82,6 +82,10 @@ describe('CircuitWorkbench — horaires puis tracé', () => {
     expect(
       await screen.findByRole('button', { name: '07:15 COLLÈGE' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Choisissez la course pour afficher ses horaires dans le panneau d’édition.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/panneau à droite/i)).not.toBeInTheDocument();
     expect((await screen.findAllByText('Mairie')).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /DÉPÔT/ }));

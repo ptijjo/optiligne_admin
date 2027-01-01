@@ -150,6 +150,15 @@ import {
       expect(
         screen.getByText('Position retenue'),
       ).toBeInTheDocument();
+
+      expect(screen.getByText('Ancienne position officielle').parentElement)
+        .toHaveClass('border-l-4');
+      expect(screen.getByText('Position retenue').parentElement)
+        .toHaveClass('border-primary', 'bg-primary/5');
+      expect(screen.getByText('Ma correction').parentElement)
+        .toHaveClass('border-l-4');
+      expect(screen.getByLabelText('Comparaison des positions'))
+        .toHaveClass('sm:grid-cols-2', 'xl:grid-cols-4');
     });
 
     it('signale un conflit non résolu', async () => {

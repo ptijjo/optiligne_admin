@@ -10,31 +10,30 @@ type Props = {
 
 export function SectorFilter({ value, onChange }: Props) {
   return (
-    <div
-      className="flex gap-1.5 overflow-x-auto pb-0.5"
-      role="tablist"
-      aria-label="Réseau"
-    >
-      {SECTORS.map((sector) => {
-        const active = value === sector.code;
-        return (
-          <button
-            key={sector.code}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className={cn(
-              'shrink-0 rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)]',
-              active
-                ? 'bg-primary font-medium text-primary-foreground shadow-sm'
-                : 'bg-card text-muted-foreground ring-1 ring-border hover:bg-muted hover:text-foreground',
-            )}
-            onClick={() => onChange(sector.code)}
-          >
-            {sector.label}
-          </button>
-        );
-      })}
-    </div>
+    <section aria-label="Sélection du réseau" className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold text-foreground">Réseau</h2>
+      <div className="flex min-w-0 touch-pan-x gap-2 overflow-x-auto overscroll-x-contain pb-2" role="tablist" aria-label="Réseau">
+        {SECTORS.map((sector) => {
+          const active = value === sector.code;
+          return (
+            <button
+              key={sector.code}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={cn(
+                'min-h-10 shrink-0 rounded-lg px-4 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                active
+                  ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
+                  : 'bg-background font-medium text-muted-foreground ring-1 ring-border hover:bg-muted hover:text-foreground',
+              )}
+              onClick={() => onChange(sector.code)}
+            >
+              {sector.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

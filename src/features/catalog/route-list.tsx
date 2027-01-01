@@ -20,6 +20,7 @@ import { newRouteHref, normalizeSector, routeEditorHref, type SectorCode } from 
 import { SectorFilter } from '@/features/catalog/sector-filter';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { ArrowRight, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 const FILTERS: { id: KindFilter; label: string }[] = [
@@ -93,61 +94,69 @@ export function RouteList({ operatorCode, depotCode, sector: sectorProp, onSecto
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="sticky top-12 z-20 -mx-1 space-y-3 rounded-xl border border-border/70 bg-card/95 p-3 shadow-sm backdrop-blur-md sm:top-14">
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="relative z-20 -mx-3 grid min-w-0 gap-5 border-y border-border/70 bg-card/95 px-3 py-4 shadow-sm sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:px-5 lg:py-5">
         <SectorFilter value={sector} onChange={onSector} />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="route-search" className="text-xs font-medium text-muted-foreground">
-            Rechercher
-          </Label>
-          <Input
-            id="route-search"
-            type="search"
-            placeholder="Numéro ou destination…"
-            value={query}
-            className="h-10 bg-background"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(16rem,1fr)_auto] lg:items-end">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="route-search" className="text-sm font-semibold text-foreground">
+              Rechercher une ligne
+            </Label>
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="route-search"
+                type="search"
+                placeholder="Numéro ou destination…"
+                value={query}
+                className="h-11 bg-background pl-10 text-sm"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
         {!isPending && !error && data && data.length > 0 ? (
-          <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Type de ligne">
-            {FILTERS.map((filter) => {
-              const active = kind === filter.id;
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={cn(
-                    'shrink-0 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-[color,background-color] duration-150 ease-[var(--ease-out)]',
-                    active
-                      ? 'bg-foreground font-medium text-background'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                  onClick={() => {
-                    setKind(filter.id);
-                    setPage(1);
-                  }}
-                >
-                  {filter.label}
-                  <span className={cn('ml-1.5 tabular-nums', active ? 'text-background/70' : 'text-muted-foreground')}>
-                    {counts[filter.id]}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex min-w-0 flex-col gap-2 lg:items-end">
+            <span className="text-sm font-semibold text-foreground">Type de ligne</span>
+            <div className="flex min-w-0 max-w-full touch-pan-x gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted/70 p-1" role="tablist" aria-label="Type de ligne">
+              {FILTERS.map((filter) => {
+                const active = kind === filter.id;
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={cn(
+                      'min-h-9 shrink-0 rounded-md px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'bg-card font-semibold text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:bg-card/70 hover:text-foreground',
+                    )}
+                    onClick={() => {
+                      setKind(filter.id);
+                      setPage(1);
+                    }}
+                  >
+                    {filter.label}
+                    <span className={cn('ml-1.5 tabular-nums', active ? 'text-muted-foreground' : 'text-muted-foreground')}>
+                      {counts[filter.id]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : null}
+        </div>
       </div>
       {isPending ? (
-        <ul className="flex flex-col gap-2" aria-busy="true" aria-label="Chargement des lignes">
-          <li><Skeleton className="h-14 w-full rounded-xl" /></li>
-          <li><Skeleton className="h-14 w-full rounded-xl" /></li>
-          <li><Skeleton className="h-14 w-full rounded-xl" /></li>
+        <ul className="overflow-hidden rounded-xl border border-border/80 bg-card" aria-busy="true" aria-label="Chargement des lignes">
+          <li><Skeleton className="m-2 h-[4.25rem] rounded-lg" /></li>
+          <li><Skeleton className="m-2 h-[4.25rem] rounded-lg" /></li>
+          <li><Skeleton className="m-2 h-[4.25rem] rounded-lg" /></li>
         </ul>
       ) : null}
       {error ? (
@@ -180,27 +189,26 @@ export function RouteList({ operatorCode, depotCode, sector: sectorProp, onSecto
                   <li key={route.id}>
                     <Link
                       href={routeEditorHref(route.id, sector)}
-                      className="flex min-h-12 items-center justify-between gap-3 px-3 py-3 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4"
+                      className="group grid min-h-[4.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-5 sm:px-5"
                     >
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="font-mono text-sm font-semibold tracking-tight">{route.shortName}</span>
-                        <span className="truncate text-xs text-muted-foreground sm:text-sm">{route.longName}</span>
+                      <span className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <span className="flex min-h-10 min-w-16 items-center justify-center rounded-lg bg-secondary px-2 font-mono text-sm font-bold tracking-tight text-secondary-foreground sm:min-w-20 sm:text-base">
+                          {route.shortName}
+                        </span>
+                        <span className="min-w-0 truncate text-sm font-medium text-foreground sm:text-base">{route.longName}</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-3 text-xs sm:gap-4 sm:text-sm">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
-                            kindPillClass(routeKind),
-                          )}
-                        >
-                          <span className={cn('size-1.5 rounded-full', kindDotClass(routeKind))} aria-hidden />
-                          {routeKindLabel(routeKind)}
-                        </span>
-                        <span className="font-medium text-primary">
-                          Corriger<span className="ml-0.5 hidden sm:inline" aria-hidden>
-                            →
-                          </span>
-                        </span>
+                      <span
+                        className={cn(
+                          'inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ring-1 ring-inset',
+                          kindPillClass(routeKind),
+                        )}
+                      >
+                        <span className={cn('size-1.5 rounded-full', kindDotClass(routeKind))} aria-hidden />
+                        {routeKindLabel(routeKind)}
+                      </span>
+                      <span className="col-span-2 flex min-h-9 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors group-hover:bg-primary/90 sm:col-span-1 sm:min-w-32">
+                        Corriger
+                        <ArrowRight aria-hidden="true" className="size-4" />
                       </span>
                     </Link>
                   </li>

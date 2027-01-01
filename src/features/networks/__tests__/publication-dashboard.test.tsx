@@ -113,6 +113,7 @@ describe('PublicationDashboard', () => {
     expect(readSources).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Consulter les publications' }));
     expect(await screen.findByText('Source 20261201')).toBeInTheDocument();
+    expect(screen.getByText('Source officielle')).toBeInTheDocument();
     expect(await screen.findByText('Non publié')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Classifier la source' })).not.toBeInTheDocument();
     expect(readState).toHaveBeenCalledTimes(1);

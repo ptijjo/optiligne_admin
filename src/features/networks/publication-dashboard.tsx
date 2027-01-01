@@ -182,7 +182,10 @@ function SourceRow({ source }: { source: PublicationSource }) {
           <p className="break-all font-semibold">Source {source.feedVersion || source.versionId}</p>
           <p className="text-xs text-muted-foreground">{source.publisher || 'Éditeur non renseigné'}</p>
         </div>
-        <Badge variant={status.variant}>{status.label}</Badge>
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="outline" className="border-primary/25 text-primary">Source officielle</Badge>
+          <Badge variant={status.variant}>{status.label}</Badge>
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">Importée le {formatDate(source.createdAt)}</p>
       <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 text-xs">
@@ -383,9 +386,10 @@ function DashboardContent({ networkId, networkCode, permissions }: { networkId: 
   return (
     <div className="space-y-5">
       <StatePanel state={state} />
-      <div role="group" aria-label="Consultation des publications" className="flex flex-wrap gap-2 border-t pt-4">
+      <div role="group" aria-label="Consultation des publications" className="grid grid-cols-2 gap-2 border-t pt-4 sm:flex sm:flex-wrap">
         {sections.map((entry) => (
           <Button key={entry.id} type="button" size="sm"
+            className="min-h-10 w-full justify-start whitespace-normal text-left sm:w-auto"
             variant={section === entry.id ? 'default' : 'outline'}
             aria-pressed={section === entry.id}
             disabled={lifecycleBusy || grantBusy}
@@ -395,6 +399,7 @@ function DashboardContent({ networkId, networkCode, permissions }: { networkId: 
         ))}
         {permissions.canManageGrants && (
           <Button type="button" size="sm" variant={section === 'grants' ? 'default' : 'outline'}
+            className="min-h-10 w-full justify-start whitespace-normal text-left sm:w-auto"
             aria-pressed={section === 'grants'} disabled={lifecycleBusy || grantBusy}
             onClick={() => { setSelection(null); setSection('grants'); }}>
             Gérer les habilitations

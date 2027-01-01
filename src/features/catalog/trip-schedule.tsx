@@ -48,7 +48,7 @@ export function TripSchedule({
           />
         </div>
         <p className="text-xs text-muted-foreground sm:max-w-xl sm:pb-1.5">
-          Choisissez la course : les horaires d’arrêts s’éditent dans le panneau à droite.
+          Choisissez la course pour afficher ses horaires dans le panneau d’édition.
         </p>
       </div>
       {isPending ? (

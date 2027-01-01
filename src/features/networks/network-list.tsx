@@ -53,28 +53,33 @@ function VersionCard({
 
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <CardTitle>
-            Version {version.feed_version || version.id}
-          </CardTitle>
-
-          <Badge variant={version.active ? 'default' : 'secondary'}>
-            {version.active ? 'Active' : 'Inactive'}
+    <Card className={cn('border border-border/70', version.active && 'border-primary/40 bg-primary/[0.025]')}>
+      <CardHeader className="gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <CardTitle className="break-words text-lg font-semibold">
+              Version {version.feed_version || version.id}
+            </CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Éditeur : {version.publisher || 'Non renseigné'}
+            </p>
+          </div>
+          <Badge variant={version.active ? 'default' : 'secondary'} className="min-h-6">
+            {version.active ? 'Version active' : 'Historique'}
           </Badge>
         </div>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Importée le{' '}
           {new Date(version.created_at).toLocaleString('fr-FR')}
         </p>
       </CardHeader>
 
-      <div className="flex flex-wrap gap-2 px-4 sm:px-6">
+      <div className="grid gap-2 px-4 sm:flex sm:flex-wrap sm:px-6 [&_button]:min-h-10 [&_button]:w-full sm:[&_button]:w-auto">
   <Button
     type="button"
     variant="outline"
+    size="sm"
     aria-expanded={panel === 'catalog'}
     onClick={() =>
       setPanel(panel === 'catalog' ? null : 'catalog')
@@ -88,6 +93,7 @@ function VersionCard({
   <Button
     type="button"
     variant="outline"
+    size="sm"
     aria-expanded={panel === 'reconciliation'}
     onClick={() =>
       setPanel(
@@ -107,6 +113,7 @@ function VersionCard({
   <Button
     type="button"
     variant="outline"
+    size="sm"
     aria-expanded={panel === 'assignments'}
     onClick={() =>
       setPanel(
@@ -154,7 +161,7 @@ function VersionCard({
   </div>
 )}
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
           {stats.map((stat) => (
             <div
               key={stat.label}
@@ -223,7 +230,12 @@ export function NetworkList() {
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-labelledby="network-selection-heading" className="space-y-3">
+        <div>
+          <h2 id="network-selection-heading" className="text-base font-semibold">Choisir un réseau</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Versions GTFS, imports et publication.</p>
+        </div>
+      <div role="group" aria-label="Réseaux disponibles" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {networks.data.map((network) => (
           <button
             key={network.id}
@@ -231,39 +243,40 @@ export function NetworkList() {
             aria-pressed={selected?.id === network.id}
             onClick={() => setSelectedId(network.id)}
             className={cn(
-              'rounded-xl border bg-card p-4 text-left transition-colors',
-              'hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring',
+              'flex min-h-36 flex-col rounded-xl border bg-card p-4 text-left transition-colors',
+              'hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               selected?.id === network.id
-                ? 'border-primary ring-1 ring-primary'
-                : 'border-border',
+                ? 'border-primary bg-primary/[0.035] ring-1 ring-primary/60'
+                : 'border-border/80',
             )}
           >
-            <div className="mb-3 flex items-center gap-2">
-              <Bus className="size-5 text-primary" />
-
-              <span className="font-semibold">
+            <div className="mb-3 flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Bus aria-hidden="true" className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-semibold text-foreground">
                 {network.name}
+                </span>
+                {!network.enabled && (
+                  <span className="mt-1 block text-xs text-muted-foreground">Réseau désactivé</span>
+                )}
               </span>
             </div>
 
-            <p className="mb-2 text-sm text-muted-foreground">
-              {network.version_count} version(s)
-            </p>
-
-            <Badge variant="outline">
-              {network.active_version_id
-                ? 'Version active'
-                : 'Aucune version active'}
-            </Badge>
-
-            {!network.enabled && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Réseau désactivé
+            <div className="mt-auto flex flex-wrap items-end justify-between gap-2 border-t border-border/70 pt-3">
+              <p className="text-sm text-muted-foreground">
+                <span className="font-semibold tabular-nums text-foreground">{numberFormatter.format(network.version_count)}</span>{' '}
+                {network.version_count === 1 ? 'version' : 'versions'}
               </p>
-            )}
+              <Badge variant={network.active_version_id ? 'default' : 'outline'}>
+                {network.active_version_id ? 'Version active' : 'Aucune version active'}
+              </Badge>
+            </div>
           </button>
         ))}
       </div>
+      </section>
 
       {selected && (
         <PublicationDashboard

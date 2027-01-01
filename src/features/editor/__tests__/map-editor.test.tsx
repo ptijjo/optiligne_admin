@@ -1,4 +1,9 @@
 import { MapEditor } from '@/features/editor/map-editor';
+import {
+  bindShapePointerDrawing,
+  getInitialMapCoordinates,
+  observeMapSize,
+} from '@/features/editor/map-interactions';
 import { API, http, jsonOk } from '@/test/msw/http';
 import { server } from '@/test/msw/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -86,6 +91,123 @@ afterAll(() => {
 });
 
 describe('MapEditor — brouillon local', () => {
+  it('cadre le tracé complet et replie sur les coordonnées d’arrêts disponibles', () => {
+    expect(getInitialMapCoordinates(draftR1.shape, draftR1.stops)).toEqual([
+      [49.1, 6.9],
+      [49.12, 6.91],
+    ]);
+    expect(getInitialMapCoordinates({ type: 'LineString', coordinates: [] }, draftPair.stops)).toEqual([
+      [49.201, 6.928],
+      [49.11, 6.85],
+    ]);
+    expect(getInitialMapCoordinates({ type: 'LineString', coordinates: [[6.9, 49.1]] }, draftPair.stops)).toEqual([
+      [49.201, 6.928],
+      [49.11, 6.85],
+    ]);
+  });
+
+  it('attend une taille réelle avant le cadrage puis invalide la carte aux redimensionnements', () => {
+    const container = document.createElement('div');
+    Object.defineProperties(container, {
+      clientWidth: { configurable: true, value: 0 },
+      clientHeight: { configurable: true, value: 0 },
+    });
+    let resize: ResizeObserverCallback | undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { resize = callback; }
+      observe = vi.fn();
+      disconnect = disconnect;
+      unobserve = vi.fn();
+    });
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const map = {
+      getContainer: () => container,
+      invalidateSize: vi.fn(),
+      fitBounds: vi.fn(),
+      setView: vi.fn(),
+    };
+    const stop = observeMapSize(map as never, getInitialMapCoordinates(draftR1.shape, draftR1.stops), [49.12, 6.18]);
+
+    Object.defineProperties(container, {
+      clientWidth: { configurable: true, value: 640 },
+      clientHeight: { configurable: true, value: 360 },
+    });
+    resize?.([], {} as ResizeObserver);
+    expect(map.fitBounds).toHaveBeenCalledWith(
+      [[49.1, 6.9], [49.12, 6.91]],
+      { padding: [32, 32], maxZoom: 16 },
+    );
+    resize?.([], {} as ResizeObserver);
+    expect(map.fitBounds).toHaveBeenCalledTimes(1);
+    expect(map.invalidateSize).toHaveBeenCalledTimes(2);
+
+    stop();
+    expect(disconnect).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('dessine au pointeur tactile uniquement au contact du tracé et libère Leaflet ailleurs', () => {
+    const container = document.createElement('div');
+    const map = {
+      getContainer: () => container,
+      dragging: { enable: vi.fn(), disable: vi.fn() },
+      touchZoom: { enable: vi.fn(), disable: vi.fn() },
+      mouseEventToLatLng: (event: MouseEvent) =>
+        event.clientX > 50
+          ? { lat: 50, lng: 8 }
+          : { lat: 49.1 + event.clientY * 0.00001, lng: 6.9 + event.clientX * 0.00001 },
+    };
+    const onRedraw = vi.fn();
+    const onPin = vi.fn();
+    const unbind = bindShapePointerDrawing(map as never, draftR1.shape, true, onRedraw, onPin, vi.fn());
+    const dispatchPointer = (type: string, clientX: number, clientY: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX, clientY });
+      container.dispatchEvent(event);
+      return event;
+    };
+
+    const outside = dispatchPointer('pointerdown', 80, 80);
+    expect(outside.defaultPrevented).toBe(false);
+    expect(map.dragging.disable).not.toHaveBeenCalled();
+
+    const start = dispatchPointer('pointerdown', 0, 0);
+    expect(start.defaultPrevented).toBe(true);
+    expect(map.dragging.disable).toHaveBeenCalledOnce();
+    expect(map.touchZoom.disable).toHaveBeenCalledOnce();
+    dispatchPointer('pointermove', 100, 100);
+    dispatchPointer('pointerup', 100, 100);
+
+    expect(onRedraw).toHaveBeenCalledOnce();
+    expect(onPin).not.toHaveBeenCalled();
+    expect(map.dragging.enable).toHaveBeenCalledOnce();
+    expect(map.touchZoom.enable).toHaveBeenCalledOnce();
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+    container.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+    unbind();
+  });
+
+  it('adapte la carte du mobile à la tablette et garde le panneau compact', async () => {
+    server.use(http.get(`${API}/admin/routes/R1`, () => jsonOk(draftR1)));
+    renderEditor('R1');
+
+    await screen.findByLabelText('Latitude');
+    const panel = screen.getByRole('complementary', { name: 'Panneau d’édition' });
+    const layout = panel.parentElement;
+    const map = layout?.firstElementChild;
+
+    expect(layout).toHaveClass('grid-cols-1');
+    expect(layout).toHaveClass('lg:grid-cols-[minmax(0,1fr)_20rem]');
+    expect(map).toHaveClass('h-[min(44dvh,22rem)]');
+    expect(map).toHaveClass('md:h-[min(48dvh,25rem)]');
+    expect(panel).toHaveClass('lg:overflow-y-auto');
+    expect(panel).not.toHaveClass('overflow-y-auto');
+  });
+
   it('affiche les arrêts du feed dès le chargement, sans copie via effet', async () => {
     server.use(http.get(`${API}/admin/routes/R1`, () => jsonOk(draftR1)));
     renderEditor('R1');
@@ -94,6 +216,25 @@ describe('MapEditor — brouillon local', () => {
     expect(screen.getByLabelText('Longitude')).toHaveValue(6.928);
     expect(screen.getByText('Version feed : v1')).toBeInTheDocument();
     expect(screen.getAllByText('Mairie').length).toBeGreaterThan(0);
+  });
+
+  it('distingue un parcours enregistré des modifications à enregistrer', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${API}/admin/routes/R1`, () => jsonOk(draftR1)),
+      http.post(`${API}/admin/routes/R1/save`, () => jsonOk({ feedVersion: 'v2', message: 'Parcours enregistré.' })),
+    );
+    renderEditor('R1');
+
+    const status = await screen.findByRole('status', { name: 'État du parcours' });
+    expect(status).toHaveTextContent('Parcours enregistré');
+    const latitude = screen.getByLabelText('Latitude');
+    await user.clear(latitude);
+    await user.type(latitude, '49.5');
+    expect(status).toHaveTextContent('Modifications à enregistrer');
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le parcours' }));
+    await waitFor(() => expect(status).toHaveTextContent('Parcours enregistré'));
   });
 
   it('permet de changer le type de ligne', async () => {
@@ -155,6 +296,7 @@ describe('MapEditor — brouillon local', () => {
     expect(await screen.findByLabelText('Horaire Mairie')).toHaveValue('07:15');
     const ecole = screen.getByLabelText('Horaire École');
     fireEvent.change(ecole, { target: { value: '07:40' } });
+    expect(screen.getByRole('status', { name: 'État des horaires' })).toHaveTextContent('Horaires à enregistrer');
     await user.click(screen.getByRole('button', { name: 'Enregistrer les horaires' }));
     await waitFor(() => {
       expect(posted?.stops).toEqual([
@@ -165,6 +307,9 @@ describe('MapEditor — brouillon local', () => {
     expect(toastSuccess).toHaveBeenCalledWith(
       'Horaires enregistrés. Les téléphones du dépôt les utiliseront au prochain chargement du catalogue.',
     );
+    await waitFor(() => {
+      expect(screen.getByRole('status', { name: 'État des horaires' })).toHaveTextContent('Horaires enregistrés');
+    });
   });
 
   it('Annuler restaure les coordonnées du serveur après un déplacement local', async () => {
@@ -325,7 +470,7 @@ describe('MapEditor — brouillon local', () => {
     server.use(http.get(`${API}/admin/routes/R1`, () => jsonOk(three)));
     renderEditor('R1');
     expect(await screen.findAllByLabelText('Latitude')).toHaveLength(3);
-    const removes = screen.getAllByRole('button', { name: 'Supprimer du parcours' });
+    const removes = screen.getAllByRole('button', { name: 'Retirer du parcours' });
     await user.click(removes[0]);
     expect(screen.getAllByLabelText('Latitude')).toHaveLength(2);
   });
